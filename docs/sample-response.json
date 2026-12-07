@@ -1,0 +1,58 @@
+{
+  "original_request": "We need a website where customers can book fitness classes. Customers should receive a confirmation after booking. We may want online payments.",
+  "project_title": "Fitness Class Booking",
+  "project_objective": "Let customers book fitness classes and receive booking confirmations.",
+  "requirements": [
+    {
+      "id": "req-booking",
+      "description": "Customers can book fitness classes on a website.",
+      "status": "confirmed",
+      "evidence": [{"source_type": "original_request", "source_id": "original", "quote": "We need a website where customers can book fitness classes."}]
+    },
+    {
+      "id": "req-confirmation",
+      "description": "Customers receive a confirmation after booking.",
+      "status": "confirmed",
+      "evidence": [{"source_type": "original_request", "source_id": "original", "quote": "Customers should receive a confirmation after booking."}]
+    },
+    {
+      "id": "req-payment",
+      "description": "Determine whether customers will pay online.",
+      "status": "unclear",
+      "evidence": [{"source_type": "original_request", "source_id": "original", "quote": "We may want online payments."}]
+    },
+    {
+      "id": "req-cancellation",
+      "description": "Define the cancellation policy.",
+      "status": "missing",
+      "evidence": []
+    }
+  ],
+  "dependency_graph": {
+    "nodes": [
+      {"id": "decision-payment", "type": "decision", "label": "Online payment", "description": "Decide whether booking includes online payment."},
+      {"id": "decision-cancellation", "type": "decision", "label": "Cancellation policy", "description": "Decide how cancellations are handled."},
+      {"id": "component-checkout", "type": "component", "label": "Booking checkout", "description": "The customer booking flow."},
+      {"id": "component-confirmation", "type": "component", "label": "Confirmation message", "description": "The message sent after booking."},
+      {"id": "component-refund", "type": "component", "label": "Refund handling", "description": "The treatment of payments after cancellation."}
+    ],
+    "edges": [
+      {"id": "edge-payment-checkout", "source": "decision-payment", "target": "component-checkout", "explanation": "Online payments could add a payment step to checkout."},
+      {"id": "edge-checkout-confirmation", "source": "component-checkout", "target": "component-confirmation", "explanation": "The checkout outcome could determine what the confirmation says."},
+      {"id": "edge-payment-refund", "source": "decision-payment", "target": "component-refund", "explanation": "Taking payment could make refunds necessary."},
+      {"id": "edge-cancellation-refund", "source": "decision-cancellation", "target": "component-refund", "explanation": "The cancellation policy could determine refund eligibility."}
+    ]
+  },
+  "clarification_questions": [
+    {"id": "question-payment", "question": "Should customers pay online when booking?", "decision_node_id": "decision-payment", "criticality": 3, "reachable_affected_components": 3, "priority": 9},
+    {"id": "question-cancellation", "question": "What is the cancellation and refund policy?", "decision_node_id": "decision-cancellation", "criticality": 2, "reachable_affected_components": 1, "priority": 5}
+  ],
+  "deliverables_checklist": [
+    {"id": "deliverable-booking", "description": "Class booking flow", "completed": false},
+    {"id": "deliverable-confirmation", "description": "Booking confirmation", "completed": false},
+    {"id": "deliverable-policy", "description": "Agreed cancellation policy", "completed": false}
+  ],
+  "project_brief": "Build a website for fitness class bookings and booking confirmations. Confirm whether online payments are required and agree on cancellation terms before finalizing the checkout and refund scope.",
+  "warnings": ["Online payments and cancellation terms remain unresolved; related graph impacts are potential, not confirmed."],
+  "clarification_history": []
+}
