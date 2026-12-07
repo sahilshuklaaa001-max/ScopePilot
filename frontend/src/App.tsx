@@ -5,11 +5,13 @@ import type { AnalysisResponse } from './types/api'
 import { Dashboard } from './Dashboard'
 import { ImpactGraph } from './ImpactGraph'
 import { ProjectBrief } from './ProjectBrief'
+import { ClarifyLoop } from './ClarifyLoop'
 
-type Section = 'Overview' | 'New Analysis' | 'Requirements' | 'ImpactGraph' | 'Project Brief'
+type Section = 'Overview' | 'New Analysis' | 'Requirements' | 'ImpactGraph' | 'Project Brief' | 'ClarifyLoop'
 const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
   { label: 'Overview', icon: LayoutDashboard }, { label: 'New Analysis', icon: Plus },
   { label: 'Requirements', icon: ClipboardList }, { label: 'ImpactGraph', icon: GitBranch },
+  { label: 'ClarifyLoop', icon: Activity },
   { label: 'Project Brief', icon: FileText },
 ]
 function Button({ children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -108,7 +110,7 @@ function App() {
           </div> : <Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>Your next project starts with a request.</strong><p>Analysis highlights will appear here once you’re ready to begin.</p></div><span>NOTHING HERE YET</span></Card>}
           {result && <div className="overview-detail"><div><strong>Unresolved decisions</strong><p>{result.clarification_questions.length ? result.clarification_questions.map(q => q.question).join(' · ') : 'No open questions identified.'}</p></div><Button className="secondary" onClick={() => navigate('Requirements')}>Review analysis <ArrowRight size={15} /></Button></div>}
           <div className="bottom-line"><span>BUILT FOR MORE CONFIDENT PROJECTS</span><span>ScopePilot © 2026</span></div>
-        </> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
+        </> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} onClarify={() => navigate('ClarifyLoop')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : section === 'ClarifyLoop' && result ? <ClarifyLoop data={result} demo={demo} onApply={setResult} /> : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
         {result && <div hidden={section !== 'Project Brief'}><ProjectBrief data={result} demo={demo} /></div>}
       </div>
     </main>

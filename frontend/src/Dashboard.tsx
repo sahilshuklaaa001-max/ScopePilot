@@ -49,7 +49,7 @@ function reachable(data: AnalysisResponse, start: string) {
   return data.dependency_graph.nodes.filter(node => seen.has(node.id) && node.type === 'component')
 }
 
-export function Dashboard({ data, demo, onOverview }: { data: AnalysisResponse; demo: boolean; onOverview: () => void }) {
+export function Dashboard({ data, demo, onOverview, onClarify }: { data: AnalysisResponse; demo: boolean; onOverview: () => void; onClarify: () => void }) {
   const [status, setStatus] = useState<Status>('all')
   const [source, setSource] = useState<Source>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -88,6 +88,7 @@ export function Dashboard({ data, demo, onOverview }: { data: AnalysisResponse; 
       </div></div>
     </section>
     <section id="questions" className="dashboard-section">
+      <button className="button secondary" onClick={onClarify}>Answer in ClarifyLoop <ArrowRight size={15} /></button>
       <div className="dashboard-title"><div><div className="section-kicker">CLARIFICATION QUEUE</div><h2>Questions that move things forward.</h2><p>Ordered by the provided priority score. Scores are not probabilities.</p></div><button className="button secondary" disabled={!questions.length} onClick={() => copy(questions.map((q, i) => `${i + 1}. ${q.question}`).join('\n'), 'All questions')}><Copy size={15} /> Copy All Questions</button></div>
       <p className="copy-status" role="status" aria-live="polite">{copyMessage}</p>
       {questions.length === 0 ? <div className="card dashboard-empty">No clarification questions in this analysis.</div> : <div className="questions-list">{questions.map(q => {

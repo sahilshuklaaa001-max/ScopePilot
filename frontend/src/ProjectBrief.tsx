@@ -21,7 +21,8 @@ export function ProjectBrief({ data, demo }: { data: AnalysisResponse; demo: boo
   const [text, setText] = useState(() => generatedBrief(data))
   const [checked, setChecked] = useState(() => Object.fromEntries(data.deliverables_checklist.map(d => [d.id, d.completed])))
   const [message, setMessage] = useState('')
-  useEffect(() => { setText(generatedBrief(data)); setChecked(Object.fromEntries(data.deliverables_checklist.map(d => [d.id, d.completed]))); setMessage('') }, [data])
+  const [edited, setEdited] = useState(false)
+  useEffect(() => { if (!edited) setText(generatedBrief(data)); else setMessage('Analysis updated. Your edited brief was preserved; reset to use the latest generated draft.'); setChecked(current => Object.fromEntries(data.deliverables_checklist.map(d => [d.id, current[d.id] ?? d.completed]))) }, [data])
   const checklist = data.deliverables_checklist.length ? data.deliverables_checklist.map(d => `- [${checked[d.id] ? 'x' : ' '}] ${d.description}`).join('\n') : 'To be confirmed'
   const questions = [...data.clarification_questions].sort((a,b) => b.priority - a.priority || a.id.localeCompare(b.id)).map((q, i) => `${i + 1}. ${q.question}`).join('\n') || 'To be confirmed'
   async function copy(value: string, label: string) {
@@ -30,7 +31,7 @@ export function ProjectBrief({ data, demo }: { data: AnalysisResponse; demo: boo
   }
   function reset() {
     if (!window.confirm('Reset the brief and checklist to their generated values? Your edits will be lost.')) return
-    setText(generatedBrief(data)); setChecked(Object.fromEntries(data.deliverables_checklist.map(d => [d.id, d.completed]))); setMessage('Brief and checklist reset.')
+    setText(generatedBrief(data)); setEdited(false); setChecked(Object.fromEntries(data.deliverables_checklist.map(d => [d.id, d.completed]))); setMessage('Brief and checklist reset.')
   }
   function download() {
     const blob = new Blob([`${text}\n\n## Deliverables checklist\n${checklist}\n`], { type: 'text/markdown;charset=utf-8' })
@@ -42,7 +43,7 @@ export function ProjectBrief({ data, demo }: { data: AnalysisResponse; demo: boo
     <div className="brief-notice">This is an editable draft. Manual edits do not change source evidence or requirement classifications. Confirm details before treating them as agreed scope.</div>
     <div className="brief-toolbar"><button className="button secondary" onClick={() => copy(text, 'Brief')}><Copy size={15}/> Copy Brief</button><button className="button secondary" onClick={() => copy(checklist, 'Checklist')}><Copy size={15}/> Copy Checklist</button><button className="button secondary" onClick={() => copy(questions, 'Client questions')}><Copy size={15}/> Copy Client Questions</button><button className="button secondary" onClick={download}><Download size={15}/> Download Markdown</button><button className="button secondary" onClick={reset}><RotateCcw size={15}/> Reset to generated brief</button></div>
     <p className="copy-status" role="status" aria-live="polite">{message}</p>
-    <div className="brief-grid"><div className="card brief-editor"><div className="section-kicker">EDITABLE DRAFT · MARKDOWN</div><label htmlFor="brief-text">Project brief</label><textarea id="brief-text" value={text} onChange={e => setText(e.target.value)} spellCheck /></div>
-      <aside className="card brief-checklist"><div className="section-kicker">DELIVERABLES</div><h2>Project checklist</h2><p>Checklist progress is local to this workspace.</p>{data.deliverables_checklist.length ? data.deliverables_checklist.map(d => <label key={d.id} className="deliverable"><input type="checkbox" checked={!!checked[d.id]} onChange={e => setChecked(current => ({...current, [d.id]: e.target.checked}))} /><span>{d.description}</span></label>) : <p>To be confirmed</p>}</aside></div>
+    <div className="brief-grid"><div className="card brief-editor"><div className="section-kicker">EDITABLE DRAFT · MARKDOWN</div><label htmlFor="brief-text">Project brief</label><textarea id="brief-text" value={text} onChange={e => { setText(e.target.value); setEdited(true) }} spellCheck /></div>
+      <aside className="card brief-checklist"><div className="section-kicker">PROPOSED DELIVERABLES</div><h2>Project checklist</h2><p>Deliverables are proposed, not necessarily confirmed scope. Checklist progress is local.</p>{data.deliverables_checklist.length ? data.deliverables_checklist.map(d => <label key={d.id} className="deliverable"><input type="checkbox" checked={!!checked[d.id]} onChange={e => setChecked(current => ({...current, [d.id]: e.target.checked}))} /><span>{d.description}</span></label>) : <p>To be confirmed</p>}<h2>Unresolved decisions</h2>{data.clarification_questions.length ? data.clarification_questions.map(q => <p key={q.id}>To be confirmed: {q.question}</p>) : <p>None identified.</p>}</aside></div>
   </div>
 }
