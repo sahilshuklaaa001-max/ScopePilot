@@ -41,26 +41,34 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [questionLabels, setQuestionLabels] = useState<Record<string, string>>({})
+  const [workspaceVersion, setWorkspaceVersion] = useState(0)
+  function rememberQuestions(analysis: AnalysisResponse, replace = false) {
+    setQuestionLabels(current => ({ ...(replace ? {} : current), ...Object.fromEntries(analysis.clarification_questions.map(q => [q.id, q.question])) }))
+  }
 
   function navigate(next: Section) {
     if (next === 'New Analysis') {
       if (loading) return
       if ((input.trim() || result) && !window.confirm('Start a new analysis? Your current request and analysis will be cleared.')) return
-      setInput(''); setResult(null); setDemo(false); setError('')
+      setInput(''); setResult(null); setDemo(false); setError(''); setQuestionLabels({})
     }
     setSection(next); setMenuOpen(false)
   }
   function loadExample() {
-    if ((result || input.trim()) && (input !== demoAnalysis.original_request || !demo) && !window.confirm('Load the example? Your current request and analysis will be replaced.')) return
+    if ((result || input.trim()) && !window.confirm('Load the example? Your current request and analysis will be replaced.')) return
     setInput(demoAnalysis.original_request)
     setResult(demoAnalysis)
+    setWorkspaceVersion(version => version + 1)
+    rememberQuestions(demoAnalysis, true)
     setDemo(true)
     setError('')
   }
   async function analyze() {
     if (!input.trim()) { setError('Add a project request to get started.'); return }
+    if (result && !window.confirm('Run a new analysis? The current analysis and brief edits will be replaced if it succeeds.')) return
     setError(''); setLoading(true)
-    try { setResult(await api.analyze({ original_request: input })); setDemo(false) }
+    try { const next = await api.analyze({ original_request: input }); setResult(next); setWorkspaceVersion(version => version + 1); rememberQuestions(next, true); setDemo(false) }
     catch { setError('Analysis is unavailable. Make sure the backend is running, or load the demo example.') }
     finally { setLoading(false) }
   }
@@ -110,8 +118,8 @@ function App() {
           </div> : <Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>Your next project starts with a request.</strong><p>Analysis highlights will appear here once you’re ready to begin.</p></div><span>NOTHING HERE YET</span></Card>}
           {result && <div className="overview-detail"><div><strong>Unresolved decisions</strong><p>{result.clarification_questions.length ? result.clarification_questions.map(q => q.question).join(' · ') : 'No open questions identified.'}</p></div><Button className="secondary" onClick={() => navigate('Requirements')}>Review analysis <ArrowRight size={15} /></Button></div>}
           <div className="bottom-line"><span>BUILT FOR MORE CONFIDENT PROJECTS</span><span>ScopePilot © 2026</span></div>
-        </> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} onClarify={() => navigate('ClarifyLoop')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : section === 'ClarifyLoop' && result ? <ClarifyLoop data={result} demo={demo} onApply={setResult} /> : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
-        {result && <div hidden={section !== 'Project Brief'}><ProjectBrief data={result} demo={demo} /></div>}
+        </> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} onClarify={() => navigate('ClarifyLoop')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : section === 'ClarifyLoop' && result ? <ClarifyLoop data={result} demo={demo} questionLabels={questionLabels} onApply={next => { rememberQuestions(next); setResult(next) }} /> : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
+        {result && <div hidden={section !== 'Project Brief'}><ProjectBrief key={workspaceVersion} data={result} demo={demo} /></div>}
       </div>
     </main>
   </div>

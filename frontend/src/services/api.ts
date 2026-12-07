@@ -3,9 +3,10 @@ import type { AnalysisResponse, AnalyzeRequest, ClarifyRequest, ErrorResponse, H
 
 // This is the shared fixture, not the result of analyzing user input.
 export const demoAnalysis: AnalysisResponse = sample as AnalysisResponse
+const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, body === undefined ? undefined : {
+  const response = await fetch(`${apiBase}${path}`, body === undefined ? undefined : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
   if (!response.ok) {

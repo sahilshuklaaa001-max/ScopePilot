@@ -34,7 +34,7 @@ export function ProjectBrief({ data, demo }: { data: AnalysisResponse; demo: boo
     setText(generatedBrief(data)); setEdited(false); setChecked(Object.fromEntries(data.deliverables_checklist.map(d => [d.id, d.completed]))); setMessage('Brief and checklist reset.')
   }
   function download() {
-    const blob = new Blob([`${text}\n\n## Deliverables checklist\n${checklist}\n`], { type: 'text/markdown;charset=utf-8' })
+    const blob = new Blob([`${text}\n\n## Proposed deliverables checklist (not confirmed scope)\n${checklist}\n`], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob), link = document.createElement('a')
     link.href = url; link.download = 'scopepilot-brief.md'; link.click(); URL.revokeObjectURL(url)
   }
