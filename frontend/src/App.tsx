@@ -1,0 +1,117 @@
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Activity, ArrowDownRight, ArrowRight, Check, ChevronRight, CircleAlert, ClipboardList, FileText, GitBranch, LayoutDashboard, LoaderCircle, PanelLeft, Plus, ScanLine, ShieldCheck, Sparkles, Waypoints, X } from 'lucide-react'
+import { api, demoAnalysis } from './services/api'
+import type { AnalysisResponse } from './types/api'
+import { Dashboard } from './Dashboard'
+import { ImpactGraph } from './ImpactGraph'
+import { ProjectBrief } from './ProjectBrief'
+
+type Section = 'Overview' | 'New Analysis' | 'Requirements' | 'ImpactGraph' | 'Project Brief'
+const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
+  { label: 'Overview', icon: LayoutDashboard }, { label: 'New Analysis', icon: Plus },
+  { label: 'Requirements', icon: ClipboardList }, { label: 'ImpactGraph', icon: GitBranch },
+  { label: 'Project Brief', icon: FileText },
+]
+function Button({ children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button className={`button ${className}`} {...props}>{children}</button>
+}
+function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`card ${className}`}>{children}</div>
+}
+function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: string }) {
+  return <span className={`badge badge-${tone}`}>{children}</span>
+}
+function LoadingState() {
+  return <div className="feedback" role="status"><LoaderCircle size={17} className="spin" /> Analyzing your request…</div>
+}
+function ErrorState({ message }: { message: string }) {
+  return <div className="feedback error" role="alert"><CircleAlert size={17} /> {message}</div>
+}
+function Logo() {
+  return <div className="brand"><span className="brand-icon"><Waypoints size={22} strokeWidth={2.3} /></span><div><strong>ScopePilot<span className="brand-dot">.</span></strong><small>CLARITY BEFORE COMMITMENT</small></div></div>
+}
+
+function App() {
+  const [section, setSection] = useState<Section>('Overview')
+  const [input, setInput] = useState('')
+  const [result, setResult] = useState<AnalysisResponse | null>(null)
+  const [demo, setDemo] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  function navigate(next: Section) {
+    if (next === 'New Analysis') {
+      if (loading) return
+      if ((input.trim() || result) && !window.confirm('Start a new analysis? Your current request and analysis will be cleared.')) return
+      setInput(''); setResult(null); setDemo(false); setError('')
+    }
+    setSection(next); setMenuOpen(false)
+  }
+  function loadExample() {
+    if ((result || input.trim()) && (input !== demoAnalysis.original_request || !demo) && !window.confirm('Load the example? Your current request and analysis will be replaced.')) return
+    setInput(demoAnalysis.original_request)
+    setResult(demoAnalysis)
+    setDemo(true)
+    setError('')
+  }
+  async function analyze() {
+    if (!input.trim()) { setError('Add a project request to get started.'); return }
+    setError(''); setLoading(true)
+    try { setResult(await api.analyze({ original_request: input })); setDemo(false) }
+    catch { setError('Analysis is unavailable. Make sure the backend is running, or load the demo example.') }
+    finally { setLoading(false) }
+  }
+  const counts = (status: 'confirmed' | 'unclear' | 'missing') => result?.requirements.filter((r) => r.status === status).length ?? 0
+  return <div className="app-shell">
+    <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`} aria-label="Main navigation">
+      <div className="sidebar-top"><Logo /><button className="mobile-close icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X size={20} /></button></div>
+      <div className="workspace-label">WORKSPACE <span>01</span></div>
+      <nav>{nav.map(({ label, icon: Icon }) => <button key={label} className={`nav-item ${section === label ? 'active' : ''}`} aria-current={section === label ? 'page' : undefined} onClick={() => navigate(label)}><Icon size={18} /><span>{label}</span>{label === 'New Analysis' && <span className="nav-plus">+</span>}</button>)}</nav>
+      <div className="sidebar-bottom">
+        <div className="sidebar-tip"><span className="tip-icon"><Sparkles size={16} /></span><strong>Better briefs start here.</strong><p>Turn uncertainty into a plan everyone can agree on.</p></div>
+        <div className="team"><span className="avatar">HR</span><div><strong>Hard Red Coders</strong><small>Team workspace</small></div><ChevronRight size={16} /></div>
+      </div>
+    </aside>
+    {menuOpen && <button className="backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
+    <main className="main">
+      <header className="topbar"><div className="breadcrumb"><button className="mobile-menu icon-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><PanelLeft size={21} /></button><span>Workspace</span><ChevronRight size={14} /><strong>{section}</strong></div><div className="top-actions"><span className="status-dot" /> <span className="workspace-status">Your workspace</span><span className="top-avatar">HR</span></div></header>
+      <div className="content">
+        {(section === 'Overview' || section === 'New Analysis') ? <>
+          <div className="page-heading"><div><div className="eyebrow"><span /> YOUR PROJECT WORKSPACE</div><h1>Clarity starts here<span>.</span></h1><p>Turn a project request into a clearer path forward.</p></div><Badge tone="teal"><Activity size={13} /> WORKSPACE READY</Badge></div>
+          <div className="intro-grid">
+            <Card className="request-card">
+              <div className="card-heading"><div className="heading-icon teal"><ScanLine size={20} /></div><div><div className="section-kicker">START WITH THE DETAILS</div><h2>New project analysis</h2></div><span className="step">01 <span>/ 03</span></span></div>
+              <p className="card-description">Every great project starts with understanding the ask. Paste your client’s request below to get started.</p>
+              <label htmlFor="request" className="input-label">PROJECT REQUEST <span>CLIENT'S WORDS</span></label>
+              <textarea id="request" value={input} disabled={loading} onChange={(event) => { setInput(event.target.value); setError('') }} placeholder="e.g. We need a website where customers can book classes..." />
+              <div className="input-meta"><span>Include as much context as you have.</span><span>{input.length} characters</span></div>
+              <div className="request-actions"><Button className="primary" onClick={analyze} disabled={loading}><Sparkles size={16} /> Analyse Request <ArrowRight size={16} /></Button><Button className="secondary" onClick={loadExample} disabled={loading}>Load Example</Button></div>
+              {loading && <LoadingState />}{error && <ErrorState message={error} />}
+              <div className="demo-note"><CircleAlert size={15} /><span><strong>Demo available.</strong> Load Example displays sample data, not an AI analysis.</span></div>
+            </Card>
+            <div className="side-stack">
+              <Card className="how-card"><div className="section-kicker">THE SCOPEPILOT WAY</div><h2>From request to<br />ready-to-build.</h2><p>Bring the important details into focus before work begins.</p><div className="steps">
+                <div><span>01</span><section><strong>Understand the ask</strong><small>Capture requirements from the source.</small></section></div>
+                <div><span>02</span><section><strong>Connect the dots</strong><small>See where decisions could have an impact.</small></section></div>
+                <div><span>03</span><section><strong>Move forward clearly</strong><small>Align on a brief with confidence.</small></section></div>
+              </div></Card>
+              <div className="quote-card"><ShieldCheck size={19} /><div><strong>Grounded in evidence</strong><p>Keep the client's original words close to every requirement.</p></div></div>
+            </div>
+          </div>
+          <div className="results-heading"><div><div className="section-kicker">YOUR ANALYSIS</div><h2>{result ? result.project_title : 'A clearer picture, at a glance.'}</h2></div>{result && <Badge tone={demo ? 'amber' : 'teal'}>{demo ? 'DEMO DATA' : 'ANALYSIS'}</Badge>}</div>
+          {result && input !== result.original_request && <p className="analysis-notice">The results below relate to the last analyzed request, not the current draft.</p>}
+          {result ? <div className="summary-grid">
+            <Card className="summary-card"><div className="summary-top"><span>REQUIREMENTS</span><ClipboardList size={18} /></div><strong>{result.requirements.length.toString().padStart(2, '0')}</strong><p>Identified in this {demo ? 'example' : 'analysis'}</p><div className="summary-badges"><Badge tone="green">{counts('confirmed')} confirmed</Badge><Badge tone="amber">{counts('unclear')} unclear</Badge><Badge tone="red">{counts('missing')} missing</Badge></div></Card>
+            <Card className="summary-card"><div className="summary-top"><span>OPEN QUESTIONS</span><CircleAlert size={18} /></div><strong>{result.clarification_questions.length.toString().padStart(2, '0')}</strong><p>Decisions to clarify</p><div className="summary-foot">Prioritized by potential impact <ArrowDownRight size={15} /></div></Card>
+            <Card className="summary-card"><div className="summary-top"><span>PROJECT OBJECTIVE</span><Check size={18} /></div><p className="objective">{result.project_objective}</p><div className="summary-foot">A starting point for your brief <ArrowDownRight size={15} /></div></Card>
+          </div> : <Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>Your next project starts with a request.</strong><p>Analysis highlights will appear here once you’re ready to begin.</p></div><span>NOTHING HERE YET</span></Card>}
+          {result && <div className="overview-detail"><div><strong>Unresolved decisions</strong><p>{result.clarification_questions.length ? result.clarification_questions.map(q => q.question).join(' · ') : 'No open questions identified.'}</p></div><Button className="secondary" onClick={() => navigate('Requirements')}>Review analysis <ArrowRight size={15} /></Button></div>}
+          <div className="bottom-line"><span>BUILT FOR MORE CONFIDENT PROJECTS</span><span>ScopePilot © 2026</span></div>
+        </> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
+        {result && <div hidden={section !== 'Project Brief'}><ProjectBrief data={result} demo={demo} /></div>}
+      </div>
+    </main>
+  </div>
+}
+export default App

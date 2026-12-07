@@ -1,0 +1,24 @@
+export interface HealthResponse { status: 'ok' }
+export interface ErrorResponse { error: { code: string; message: string } }
+export interface AnalyzeRequest { original_request: string }
+export interface Answer { id: string; question_id: string; answer: string }
+export interface ClarifyRequest { previous_analysis: AnalysisResponse; answers: Answer[] }
+export interface Evidence { source_type: 'original_request' | 'clarification'; source_id: string; quote: string }
+export interface Requirement { id: string; description: string; status: 'confirmed' | 'unclear' | 'missing'; evidence: Evidence[] }
+export interface GraphNode { id: string; type: 'decision' | 'component'; label: string; description: string }
+export interface GraphEdge { id: string; source: string; target: string; explanation: string }
+export interface DependencyGraph { nodes: GraphNode[]; edges: GraphEdge[] }
+export interface ClarificationQuestion { id: string; question: string; decision_node_id: string; criticality: 1 | 2 | 3; reachable_affected_components: number; priority: number }
+export interface Deliverable { id: string; description: string; completed: boolean }
+export interface AnalysisResponse {
+  original_request: string
+  project_title: string
+  project_objective: string
+  requirements: Requirement[]
+  dependency_graph: DependencyGraph
+  clarification_questions: ClarificationQuestion[]
+  deliverables_checklist: Deliverable[]
+  project_brief: string
+  warnings: string[]
+  clarification_history: Answer[]
+}
