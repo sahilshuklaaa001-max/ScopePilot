@@ -11,9 +11,9 @@ Id = Annotated[
 
 
 class StrictModel(BaseModel):
-    """Base model disallowing additional properties."""
+    """Base model disallowing additional properties and implicit type coercion."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
 
 class HealthResponse(StrictModel):
