@@ -1,5 +1,7 @@
 """Project brief and confirmed deliverables checklist generator."""
 
+import re
+
 from app.schemas.ai import AIBriefSections, AIDeliverableDraft
 from app.schemas.api import Deliverable, Graph, Requirement
 from app.schemas.validation import sanitize_id
@@ -7,26 +9,60 @@ from app.schemas.validation import sanitize_id
 TBC = "To be confirmed."
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", "", text.lower())).strip()
+
+
 def build_deliverables_checklist(
     draft_deliverables: list[AIDeliverableDraft],
     requirements: list[Requirement],
+    dependency_graph: Graph | None = None,
     previous_checklist: list[Deliverable] | None = None,
-) -> list[Deliverable]:
+) -> tuple[list[Deliverable], list[str]]:
     """Build deliverables checklist from confirmed deliverables/requirements only.
 
-    Never converts unconfirmed dependency graph components into deliverables.
-    Preserves 'completed' state from previous_checklist when IDs match.
+    Never converts unconfirmed requirements or dependency graph component/decision
+    nodes into confirmed deliverables. Preserves 'completed' state from
+    previous_checklist when IDs match.
     """
     prev_completed = {
         item.id: item.completed for item in (previous_checklist or [])
     }
+    confirmed_reqs = [r for r in requirements if r.status == "confirmed"]
+    unconfirmed_norms = {
+        _norm(r.description)
+        for r in requirements
+        if r.status in ("unclear", "missing")
+    }
+    if dependency_graph is not None:
+        unconfirmed_norms.update(
+            _norm(node.label) for node in dependency_graph.nodes
+        )
+    confirmed_norms = {_norm(r.description) for r in confirmed_reqs}
+
     checklist: list[Deliverable] = []
+    warnings: list[str] = []
     used_ids: set[str] = set()
+
+    if not confirmed_reqs:
+        if draft_deliverables:
+            warnings.append(
+                "Excluded proposed deliverables because no requirements are confirmed."
+            )
+        return [], warnings
 
     for idx, item in enumerate(draft_deliverables, start=1):
         desc = item.description.strip()
         if not desc:
             continue
+        desc_norm = _norm(desc)
+        # Reject items that match unconfirmed nodes/requirements without matching confirmed ones
+        if desc_norm in unconfirmed_norms and desc_norm not in confirmed_norms:
+            warnings.append(
+                f"Excluded unconfirmed deliverable '{desc}' from confirmed checklist."
+            )
+            continue
+
         deliv_id = sanitize_id(item.id, "deliverable", idx)
         while deliv_id in used_ids:
             deliv_id = f"{deliv_id}-{idx}"
@@ -40,10 +76,9 @@ def build_deliverables_checklist(
             )
         )
 
-    # Fallback: if AI returned no explicit deliverables, derive from confirmed requirements.
+    # Fallback: if AI returned no valid deliverables, derive from confirmed requirements.
     if not checklist:
-        confirmed = [r for r in requirements if r.status == "confirmed"]
-        for idx, req in enumerate(confirmed, start=1):
+        for idx, req in enumerate(confirmed_reqs, start=1):
             deliv_id = sanitize_id(f"deliverable-{req.id}", "deliverable", idx)
             while deliv_id in used_ids:
                 deliv_id = f"{deliv_id}-{idx}"
@@ -56,7 +91,7 @@ def build_deliverables_checklist(
                 )
             )
 
-    return checklist
+    return checklist, warnings
 
 
 def build_project_brief(
