@@ -4,23 +4,6 @@ import re
 
 from app.schemas.api import AnalysisResponse, Answer
 
-_NEGATION_MARKERS = (
-    "no ",
-    "not ",
-    "never ",
-    "without ",
-    "don't ",
-    "dont ",
-    "do not ",
-    "instead",
-    "cash only",
-    "offline only",
-    "disable ",
-    "remove ",
-    "actually ",
-    "cancel ",
-)
-
 _STOPWORDS = frozenset(
     {
         "a", "an", "and", "are", "as", "at", "be", "by", "can", "could",
@@ -67,7 +50,6 @@ def detect_clarification_conflicts(
 
     for ans in new_answers:
         ans_lower = ans.answer.lower()
-        ans_kw = _keywords(ans.answer)
         ans_amounts = _extract_amounts(ans.answer)
 
         for other in new_answers:
@@ -82,13 +64,15 @@ def detect_clarification_conflicts(
                 f"Potential conflict: answer '{ans.id}' modifies earlier response '{prior_same_q.id}' for question '{ans.question_id}'."
             )
 
-        # 2. Negation / reversal markers on shared topic keywords
-        has_negation = any(marker in ans_lower for marker in _NEGATION_MARKERS)
-        if has_negation:
+        # Compare the object of a negation, not every word in the answer.
+        # Shared words alone are not proof of a contradictory proposition.
+        negated = re.search(r"\b(?:no|not|never|without|dont|don't|disable|remove|cancel)\b\s+([^.;!?]+)", ans_lower)
+        negated_terms = _keywords(negated.group(1)) if negated else set()
+        if negated_terms:
             for source_label, source_text in [*prior_texts, *confirmed_texts]:
                 if ans.answer.strip().casefold() == source_text.strip().casefold():
                     continue
-                overlap = ans_kw & _keywords(source_text)
+                overlap = negated_terms & _keywords(source_text)
                 if overlap:
                     warnings.append(
                         f"Potential conflict: clarification answer '{ans.id}' may contradict {source_label} regarding {', '.join(sorted(overlap)[:3])}."

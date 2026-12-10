@@ -16,6 +16,41 @@ def test_identical_undecided_answer_is_not_a_conflict():
     assert not warnings
 
 
+def test_guest_booking_is_new_information_not_a_booking_conflict():
+    previous = AnalysisResponse.model_validate(_initial_analysis_payload())
+    q = previous.clarification_questions[0].id
+    answer = Answer(id='guest', question_id=q, answer='Customers can book as guests without creating an account.')
+    assert not detect_clarification_conflicts(previous, [answer])
+
+
+@pytest.mark.parametrize('answer', ['No online payments.', 'Customers do not want online payments.'])
+def test_negative_payment_answer_flags_shared_negated_subject(answer):
+    previous = AnalysisResponse.model_validate(_initial_analysis_payload())
+    a = Answer(id='negative', question_id=previous.clarification_questions[0].id, answer=answer)
+    assert any('conflict' in w.lower() for w in detect_clarification_conflicts(previous, [a]))
+
+
+def test_distinct_negative_subject_is_not_conflict_from_shared_words():
+    previous = AnalysisResponse.model_validate(_initial_analysis_payload())
+    a = Answer(id='distinct', question_id=previous.clarification_questions[0].id, answer='Customers can book without installing an app.')
+    assert not detect_clarification_conflicts(previous, [a])
+
+
+def test_guest_answer_resolves_question_and_preserves_confirmed_scope():
+    previous = AnalysisResponse.model_validate(_initial_analysis_payload())
+    previous.clarification_questions[0].question = 'Should customers create an account, or can guests book without an account?'
+    previous.dependency_graph.nodes[0].label = 'User Authentication Policy'
+    answer = Answer(id='guest', question_id=previous.clarification_questions[0].id, answer='Customers can book as guests without creating an account.')
+    class GuestDraft:
+        def clarify_request(self, previous_analysis, new_answers):
+            return AIAnalysisDraft(project_title='Booking', project_objective='Booking', requirements=[AIRequirementDraft(id='guest-req', description=answer.answer, status='confirmed', evidence=[AIEvidenceDraft(source_type='clarification', source_id=answer.id, quote=answer.answer)])])
+    result = run_clarification(ClarifyRequest(previous_analysis=previous, answers=[answer]), GuestDraft())
+    assert not result.clarification_questions
+    assert result.clarification_history == [answer]
+    assert any(r.id == 'req-booking' and r.status == 'confirmed' for r in result.requirements)
+    assert any(r.id == 'guest-req' and r.status == 'confirmed' for r in result.requirements)
+
+
 @pytest.mark.parametrize(('status', 'expected'), [(429, 'AI_RATE_LIMITED'), (401, 'AI_ACCESS_ERROR'), (403, 'AI_ACCESS_ERROR'), (503, 'AI_PROVIDER_UNAVAILABLE')])
 def test_provider_status_maps_without_exposing_details(status, expected):
     from app.services.ai_client import _safe_provider_error

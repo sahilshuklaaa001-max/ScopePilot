@@ -113,7 +113,12 @@ def _assemble_response(
             matched = sum(any(x.startswith(y) or y.startswith(x) for y in answer_terms if min(len(x), len(y)) >= 3) for x in label_terms)
             uncertain = re.search(r"\b(?:maybe|perhaps|might|may|unsure|undecided|depends|if|unknown|whether|consider|question|yet|know)\b|\?", answer.answer, re.I)
             cited = any(e.source_type == 'clarification' and e.source_id == answer.id and e.quote == answer.answer for r in requirements for e in r.evidence)
-            if len(label_terms) >= 2 and matched == len(label_terms) and cited and not uncertain:
+            question_terms = _content_stems(q.question)
+            shared = {term for term in answer_terms if len(term) >= 3 and any(term.startswith(qt) or qt.startswith(term) for qt in question_terms if len(qt) >= 3)}
+            # A cited full answer can address the wording of a question even
+            # when the graph's short label uses different terminology.
+            addressed = (len(label_terms) >= 2 and matched == len(label_terms)) or len(shared) >= 3
+            if addressed and cited and not uncertain:
                 resolved_nodes.add(node.id)
                 resolved_questions.add(q.id)
         resolved_nodes = {node_id for node_id in resolved_nodes if all(q.id in resolved_questions for q in previous_analysis.clarification_questions if q.decision_node_id == node_id)}
