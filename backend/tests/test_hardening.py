@@ -8,6 +8,16 @@ from tests.test_clarify_loop import _initial_analysis_payload
 import pytest
 
 
+@pytest.mark.parametrize(('status', 'expected'), [(429, 'AI_RATE_LIMITED'), (401, 'AI_ACCESS_ERROR'), (403, 'AI_ACCESS_ERROR'), (503, 'AI_PROVIDER_UNAVAILABLE')])
+def test_provider_status_maps_without_exposing_details(status, expected):
+    from app.services.ai_client import _safe_provider_error
+    class ProviderError(Exception):
+        code = status
+    error = _safe_provider_error(ProviderError('private provider text'))
+    assert error.code == expected
+    assert 'private provider text' not in error.message
+
+
 def test_contradiction_and_unsupported_addition_require_review():
     source = 'Customers can book classes.'
     for description in ('Customers cannot book classes.', 'Customers can book classes with Stripe.'):

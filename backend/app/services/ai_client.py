@@ -51,6 +51,18 @@ class AIProviderError(Exception):
         self.message = message
 
 
+def _safe_provider_error(exc: Exception) -> AIProviderError:
+    """Map provider status without exposing provider response text or secrets."""
+    code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if code == 429:
+        return AIProviderError("AI provider rate limit or quota reached. Check provider usage before retrying.", code="AI_RATE_LIMITED")
+    if code in (401, 403):
+        return AIProviderError("AI provider authentication or access failed. Check provider configuration and account access.", code="AI_ACCESS_ERROR")
+    if isinstance(code, int) and 500 <= code <= 599:
+        return AIProviderError("AI provider is temporarily unavailable. Please retry later.", code="AI_PROVIDER_UNAVAILABLE")
+    return AIProviderError("Failed to get a valid response from the AI provider.", code="AI_PROVIDER_ERROR")
+
+
 class AIClientProtocol(Protocol):
     """Protocol for AI extraction clients (real or mocked in tests)."""
 
@@ -174,10 +186,7 @@ class GeminiAIClient:
             ) from None
         except Exception as exc:
             logger.warning("Gemini API request failed: %s", type(exc).__name__)
-            raise AIProviderError(
-                "Failed to get a valid response from the AI provider.",
-                code="AI_PROVIDER_ERROR",
-            ) from None
+            raise _safe_provider_error(exc) from None
 
     def analyze_request(self, original_request: str) -> AIAnalysisDraft:
         return self._generate(_build_analyze_prompt(original_request))
@@ -230,10 +239,7 @@ class OpenAIAIClient:
             ) from None
         except Exception as exc:
             logger.warning("OpenAI API request failed: %s", type(exc).__name__)
-            raise AIProviderError(
-                "Failed to get a valid response from the AI provider.",
-                code="AI_PROVIDER_ERROR",
-            ) from None
+            raise _safe_provider_error(exc) from None
 
     def analyze_request(self, original_request: str) -> AIAnalysisDraft:
         return self._generate(_build_analyze_prompt(original_request))
