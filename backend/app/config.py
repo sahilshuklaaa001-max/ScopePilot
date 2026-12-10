@@ -1,0 +1,42 @@
+"""Configuration management for the ScopePilot backend."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables and optional .env file."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    ai_provider: Literal["gemini", "openai"] = Field(default="gemini")
+    gemini_api_key: str = Field(default="")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
+    openai_api_key: str = Field(default="")
+    openai_model: str = Field(default="gpt-4o-mini")
+    ai_timeout_seconds: float = Field(default=30.0, gt=0)
+    cors_origins: str = Field(
+        default="http://localhost:5173,http://127.0.0.1:5173"
+    )
+
+    def get_cors_origins(self) -> list[str]:
+        """Return parsed list of allowed CORS origin strings."""
+        return [
+            origin.strip()
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()

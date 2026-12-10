@@ -1,0 +1,1 @@
+"""ScopePilot backend application package."""
