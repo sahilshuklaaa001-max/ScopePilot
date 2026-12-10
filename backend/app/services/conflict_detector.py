@@ -79,6 +79,14 @@ def detect_clarification_conflicts(
                     )
                     break
 
+        # Exclusive alternatives can contradict an earlier positive choice
+        # without containing an explicit negation word.
+        if re.search(r'\b(?:cash|offline)\s+only\b', ans_lower):
+            for source_label, source_text in [*prior_texts, *confirmed_texts]:
+                if re.search(r'\bonline\b', source_text, re.I):
+                    warnings.append(f"Potential conflict: clarification answer '{ans.id}' specifies an exclusive offline choice while {source_label} mentions an online option; review before resolving.")
+                    break
+
         # 3. Conflicting monetary amounts
         if ans_amounts:
             for source_label, source_text in prior_texts:

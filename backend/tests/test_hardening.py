@@ -36,6 +36,12 @@ def test_distinct_negative_subject_is_not_conflict_from_shared_words():
     assert not detect_clarification_conflicts(previous, [a])
 
 
+def test_exclusive_cash_option_against_prior_online_option_is_reviewed():
+    previous = AnalysisResponse.model_validate(_initial_analysis_payload())
+    a = Answer(id='cash', question_id=previous.clarification_questions[0].id, answer='Cash only.')
+    assert any('conflict' in w.lower() for w in detect_clarification_conflicts(previous, [a]))
+
+
 def test_guest_answer_resolves_question_and_preserves_confirmed_scope():
     previous = AnalysisResponse.model_validate(_initial_analysis_payload())
     previous.clarification_questions[0].question = 'Should customers create an account, or can guests book without an account?'
