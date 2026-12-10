@@ -51,13 +51,21 @@ def build_deliverables_checklist(
             )
         return [], warnings
 
+    # The shared contract describes checklist entries as proposed, and does
+    # not imply confirmation. Retain prior user checklist state by identity.
+    for item in previous_checklist or []:
+        checklist.append(item)
+        used_ids.add(item.id)
+
     for idx, item in enumerate(draft_deliverables, start=1):
         desc = item.description.strip()
         if not desc:
             continue
         desc_norm = _norm(desc)
         # Reject items that match unconfirmed nodes/requirements without matching confirmed ones
-        if desc_norm in unconfirmed_norms and desc_norm not in confirmed_norms:
+        if any(p.id == item.id and p.description == desc for p in previous_checklist or []):
+            continue
+        if desc_norm not in confirmed_norms or desc_norm in unconfirmed_norms:
             warnings.append(
                 f"Excluded unconfirmed deliverable '{desc}' from confirmed checklist."
             )
@@ -101,6 +109,7 @@ def build_project_brief(
     deliverables: list[Deliverable],
     dependency_graph: Graph,
     brief_sections: AIBriefSections,
+    source_texts: list[str] | None = None,
 ) -> str:
     """Assemble a structured project brief marking unconfirmed fields 'To be confirmed.'."""
     confirmed_reqs = [r.description for r in requirements if r.status == "confirmed"]
@@ -114,8 +123,14 @@ def build_project_brief(
     ]
 
     def _section_value(val: str | None) -> str:
-        if val and val.strip():
-            return val.strip()
+        if val and val.strip() and _norm(val):
+            for source in source_texts or []:
+                for sentence in re.split(r'(?<=[.!?])\s+', source):
+                    value_tokens = re.sub(r'\b(?:is|the)\b', ' ', _norm(val)).split()
+                    sentence_tokens = re.sub(r'\b(?:is|the)\b', ' ', _norm(sentence)).split()
+                    phrase = ' '.join(value_tokens)
+                    if phrase and re.search(r'(?<!\w)' + re.escape(phrase) + r'(?!\w)', ' '.join(sentence_tokens)) and not re.search(r"\b(?:not|never|might|may|perhaps|maybe|unless|if)\b", sentence, re.I):
+                        return val.strip()
         return TBC
 
     lines: list[str] = [
@@ -131,10 +146,16 @@ def build_project_brief(
         lines.append(f"- {TBC}")
 
     lines.extend(["", "## Confirmed Deliverables"])
-    if deliverables:
-        lines.extend(f"- {d.description}" for d in deliverables)
+    supported_deliverables = [d for d in deliverables if _norm(d.description) in {_norm(r) for r in confirmed_reqs}]
+    if supported_deliverables:
+        lines.extend(f"- {d.description}" for d in supported_deliverables)
     else:
         lines.append(f"- {TBC}")
+
+    proposed = [d for d in deliverables if d not in supported_deliverables]
+    if proposed:
+        lines.extend(["", "## Proposed Deliverables (not confirmed)"])
+        lines.extend(f"- {d.description}" for d in proposed)
 
     lines.extend(
         [
@@ -159,8 +180,5 @@ def build_project_brief(
         lines.extend(f"- {item}" for item in unresolved_reqs)
     else:
         lines.append("- None.")
-
-    if brief_sections.summary_note and brief_sections.summary_note.strip():
-        lines.extend(["", f"## Notes\n{brief_sections.summary_note.strip()}"])
 
     return "\n".join(lines)

@@ -70,6 +70,11 @@ def detect_clarification_conflicts(
         ans_kw = _keywords(ans.answer)
         ans_amounts = _extract_amounts(ans.answer)
 
+        for other in new_answers:
+            if other.id != ans.id and other.question_id == ans.question_id and other.answer.strip().casefold() != ans.answer.strip().casefold():
+                warnings.append(f"Potential conflict: answers '{other.id}' and '{ans.id}' differ for question '{ans.question_id}'; review before resolving.")
+                break
+
         # 1. Re-answering the same question with different text
         prior_same_q = prior_by_question.get(ans.question_id)
         if prior_same_q and prior_same_q.answer.strip() != ans.answer.strip():

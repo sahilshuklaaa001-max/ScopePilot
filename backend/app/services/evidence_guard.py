@@ -49,20 +49,47 @@ def _expand_synonyms(stems: set[str]) -> set[str]:
 
 
 def quote_supports_description(description: str, quote: str) -> bool:
-    """Return True if the quote shares meaningful content terms with the description."""
-    desc_stems = _expand_synonyms(_content_stems(description))
-    quote_stems = _expand_synonyms(_content_stems(quote))
-    if not desc_stems or not quote_stems:
+    """Conservative literal check, not a semantic entailment guarantee.
+
+    Paraphrases and qualified statements require review; exact source matching
+    alone cannot establish what the client intended.
+    """
+    normalized_description = re.sub(r"\s+", " ", description.strip().casefold()).rstrip(".?!")
+    normalized_quote = re.sub(r"\s+", " ", quote.strip().casefold()).rstrip(".?!")
+    uncertain = re.compile(r"\b(may|might|maybe|perhaps|possibly|could|consider|potentially)\b")
+    return bool(normalized_description and normalized_description == normalized_quote and not uncertain.search(normalized_quote))
+
+
+def _supported_in_context(description: str, quote: str, source: str) -> bool:
+    """Recognize a small, explicit equivalence in the quote's source sentence.
+
+    This intentionally does not infer support from overlapping words.
+    """
+    for sentence in re.split(r'(?<=[.!?])\s+', source):
+        if quote not in sentence:
+            continue
+        if re.search(r"\b(?:if|unless|only|might|may|perhaps|maybe|could|consider)\b", sentence, re.I) or '?' in sentence:
+            continue
+        def canonical(text: str) -> str:
+            text = re.sub(r'\b(?:two[ -]factor authentication|2fa)\b', ' twofactor ', text.casefold())
+            text = re.sub(r'\b(?:must|should)\b', ' ', text)
+            return ' '.join(re.findall(r'[a-z0-9]+', text))
+        desc, context = canonical(description), canonical(sentence)
+        if desc and re.search(r'(?<!\w)' + re.escape(desc) + r'(?!\w)', context):
+            return True
+    return False
+
+
+def _quote_has_safe_context(quote: str, source: str) -> bool:
+    """Refuse confirmation when omitted sentence context changes certainty."""
+    for sentence in re.split(r'(?<=[.!?])\s+', source):
+        if quote not in sentence:
+            continue
+        outside = sentence.replace(quote, ' ', 1)
+        if re.search(r"\b(?:not|no|never|cannot|can't|unless|if|only|might|may|perhaps|maybe|could|consider)\b", outside, re.I) or '?' in sentence:
+            continue
         return True
-    if desc_stems & quote_stems:
-        return True
-    # Prefix match fallback (e.g., "pay" vs "payment")
-    return any(
-        d.startswith(q) or q.startswith(d)
-        for d in desc_stems
-        for q in quote_stems
-        if min(len(d), len(q)) >= 3
-    )
+    return False
 
 
 def verify_requirements(
@@ -156,12 +183,12 @@ def verify_requirements(
 
         final_status = req.status
         if final_status == "confirmed" and not any(
-            quote_supports_description(description, ev.quote)
+            _quote_has_safe_context(ev.quote, source_map[(ev.source_type, ev.source_id)]) and (quote_supports_description(description, ev.quote) or _supported_in_context(description, ev.quote, source_map[(ev.source_type, ev.source_id)]))
             for ev in valid_evidence
         ):
             final_status = "unclear"
             warnings.append(
-                f"Downgraded requirement '{req_id}' from 'confirmed' to 'unclear' because its exact quote may not directly support the requirement description."
+                f"Downgraded requirement '{req_id}' from 'confirmed' to 'unclear' because its exact quote may not directly support the requirement description; semantic review is required."
             )
 
         verified.append(

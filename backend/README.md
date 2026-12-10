@@ -21,11 +21,15 @@ FastAPI, Pydantic v2, and NetworkX backend for ScopePilot, implementing `../docs
 cd backend
 python -m pip install -r requirements.txt
 copy .env.example .env
-# Add GEMINI_API_KEY or OPENAI_API_KEY to .env
+# Set AI_PROVIDER and the matching provider key in .env; never commit .env.
 uvicorn app.main:app --reload --port 8000
 ```
 
 Interactive API docs are available at `http://localhost:8000/docs`.
+
+Use `AI_PROVIDER=openai` with `OPENAI_API_KEY` and `OPENAI_MODEL`, or `AI_PROVIDER=gemini` with `GEMINI_API_KEY` and `GEMINI_MODEL`. Only the selected provider needs credentials. Set `CORS_ORIGINS` to a comma-separated list of frontend origins. The frontend uses `VITE_API_BASE_URL` for a separately hosted API; Vite variables are public and must never contain credentials.
+
+Evidence matching and conflict warnings are conservative review aids, not guarantees of semantic correctness. Clarification currently retains prior decisions and questions when a draft omits them; reviewers must confirm whether they are resolved.
 
 ## Testing
 
