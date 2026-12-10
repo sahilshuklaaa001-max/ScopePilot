@@ -77,7 +77,7 @@ def detect_clarification_conflicts(
 
         # 1. Re-answering the same question with different text
         prior_same_q = prior_by_question.get(ans.question_id)
-        if prior_same_q and prior_same_q.answer.strip() != ans.answer.strip():
+        if prior_same_q and prior_same_q.answer.strip().casefold() != ans.answer.strip().casefold():
             warnings.append(
                 f"Potential conflict: answer '{ans.id}' modifies earlier response '{prior_same_q.id}' for question '{ans.question_id}'."
             )
@@ -86,6 +86,8 @@ def detect_clarification_conflicts(
         has_negation = any(marker in ans_lower for marker in _NEGATION_MARKERS)
         if has_negation:
             for source_label, source_text in [*prior_texts, *confirmed_texts]:
+                if ans.answer.strip().casefold() == source_text.strip().casefold():
+                    continue
                 overlap = ans_kw & _keywords(source_text)
                 if overlap:
                     warnings.append(

@@ -8,6 +8,14 @@ from tests.test_clarify_loop import _initial_analysis_payload
 import pytest
 
 
+def test_identical_undecided_answer_is_not_a_conflict():
+    previous = AnalysisResponse.model_validate(_initial_analysis_payload())
+    q = previous.clarification_questions[0].id
+    previous.clarification_history = [Answer(id='old', question_id=q, answer='The client has not decided yet.')]
+    warnings = detect_clarification_conflicts(previous, [Answer(id='new', question_id=q, answer='The client has not decided yet.')])
+    assert not warnings
+
+
 @pytest.mark.parametrize(('status', 'expected'), [(429, 'AI_RATE_LIMITED'), (401, 'AI_ACCESS_ERROR'), (403, 'AI_ACCESS_ERROR'), (503, 'AI_PROVIDER_UNAVAILABLE')])
 def test_provider_status_maps_without_exposing_details(status, expected):
     from app.services.ai_client import _safe_provider_error

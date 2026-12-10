@@ -111,6 +111,7 @@ function App() {
           </div>
           <div className="results-heading"><div><div className="section-kicker">YOUR ANALYSIS</div><h2>{result ? result.project_title : 'A clearer picture, at a glance.'}</h2></div>{result && <Badge tone={demo ? 'amber' : 'teal'}>{demo ? 'DEMO DATA' : 'ANALYSIS'}</Badge>}</div>
           {result && input !== result.original_request && <p className="analysis-notice">The results below relate to the last analyzed request, not the current draft.</p>}
+          {result && result.warnings.length > 0 && <div className="review-warnings" role="status"><strong>Review notes</strong><ul>{result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}
           {result ? <div className="summary-grid">
             <Card className="summary-card"><div className="summary-top"><span>REQUIREMENTS</span><ClipboardList size={18} /></div><strong>{result.requirements.length.toString().padStart(2, '0')}</strong><p>Identified in this {demo ? 'example' : 'analysis'}</p><div className="summary-badges"><Badge tone="green">{counts('confirmed')} confirmed</Badge><Badge tone="amber">{counts('unclear')} unclear</Badge><Badge tone="red">{counts('missing')} missing</Badge></div></Card>
             <Card className="summary-card"><div className="summary-top"><span>OPEN QUESTIONS</span><CircleAlert size={18} /></div><strong>{result.clarification_questions.length.toString().padStart(2, '0')}</strong><p>Decisions to clarify</p><div className="summary-foot">Prioritized by potential impact <ArrowDownRight size={15} /></div></Card>
