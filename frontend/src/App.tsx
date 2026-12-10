@@ -69,7 +69,7 @@ function App() {
     if (result && !window.confirm('Run a new analysis? The current analysis and brief edits will be replaced if it succeeds.')) return
     setError(''); setLoading(true)
     try { const next = await api.analyze({ original_request: input }); setResult(next); setWorkspaceVersion(version => version + 1); rememberQuestions(next, true); setDemo(false) }
-    catch { setError('Analysis is unavailable. Make sure the backend is running, or load the demo example.') }
+    catch (cause) { setError(cause instanceof TypeError ? 'Could not reach the analysis service. Check the backend connection and try again.' : cause instanceof Error ? cause.message : 'Analysis is unavailable. Please try again.') }
     finally { setLoading(false) }
   }
   const counts = (status: 'confirmed' | 'unclear' | 'missing') => result?.requirements.filter((r) => r.status === status).length ?? 0
