@@ -30,3 +30,35 @@ class ProjectVersion(Base):
     number: Mapped[int] = mapped_column(Integer, nullable=False)
     snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ReviewLink(Base):
+    __tablename__ = 'review_links'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey('projects.id'), nullable=False, index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey('project_versions.id'), nullable=False)
+    token_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ReviewAction(Base):
+    __tablename__ = 'review_actions'
+    __table_args__ = (UniqueConstraint('link_id', 'requirement_id'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    link_id: Mapped[str] = mapped_column(ForeignKey('review_links.id'), nullable=False, index=True)
+    requirement_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    comment: Mapped[str] = mapped_column(String(4000), nullable=False, default='')
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ApprovedBaseline(Base):
+    __tablename__ = 'approved_baselines'
+    __table_args__ = (UniqueConstraint('project_id', 'version_id'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey('projects.id'), nullable=False, index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey('project_versions.id'), nullable=False)
+    review_link_id: Mapped[str] = mapped_column(ForeignKey('review_links.id'), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

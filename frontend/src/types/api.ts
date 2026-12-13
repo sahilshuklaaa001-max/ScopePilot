@@ -26,3 +26,6 @@ export interface AnalysisResponse {
 export interface ProjectSnapshot { analysis: AnalysisResponse; editable_brief: string; is_demo: boolean; question_labels: Record<string, string>; request_draft: string | null }
 export interface ProjectVersion { id: string; project_id: string; number: number; created_at: string; snapshot: ProjectSnapshot }
 export interface CreatedProject { version: ProjectVersion }
+export interface ReviewAction { id: string; requirement_id: string; action: 'approve' | 'request_revision'; comment: string; created_at: string }
+export interface ReviewLink { id: string; version_id: string; created_at: string; expires_at: string; revoked_at: string | null; actions: ReviewAction[] }
+export interface ReviewView { version: ProjectVersion; is_current: boolean; expires_at: string; actions: ReviewAction[] }

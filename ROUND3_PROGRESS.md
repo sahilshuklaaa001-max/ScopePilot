@@ -21,6 +21,13 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Still incomplete: PostgreSQL verification, cross-site cookie testing, and deployment verification. Cookie-based ownership currently ties access to the browser; a secure recovery or transfer mechanism needs design. A draft with no analysis cannot yet be saved. Do not treat this milestone as complete.
 - Local database setup: configure `DATABASE_URL`, then run `python -m alembic upgrade head` from `backend`; local HTTP also requires `COOKIE_SECURE=false`. Production cookies require HTTPS and `COOKIE_SECURE=true`.
 
+## Milestone 2 — in progress: ScopeLock
+
+- Added a migration and version-bound, expiring reviewer capabilities, storing only token hashes. Reviewers can approve confirmed requirements or request revisions; repeated identical actions are idempotent and stale versions reject new actions. Owners can revoke links and record an immutable baseline after all requirements are confirmed and approved with no open questions.
+- Added owner and reviewer interfaces. An isolated browser test created a demo link, approved a confirmed requirement, requested a revision for an unclear requirement, verified the recorded actions, and revoked the link. One disposable local test link was displayed during testing and was immediately revoked; no API key was involved.
+- Verification: 52 backend tests passed, including concurrent duplicate actions, expiry, revocation, stale approvals and baseline guards; frontend TypeScript and production build passed. Only SQLite was tested.
+- Remaining: decision reopening, meaningful version comparisons, baseline inspection, stronger review security/concurrency testing, and PostgreSQL verification. The full ScopeLock milestone is not complete. See `docs/SCOPELOCK_API.md`.
+
 ## Open risks
 
 - Real AI provider availability and quotas require continued verification.

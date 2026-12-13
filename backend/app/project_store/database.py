@@ -23,7 +23,7 @@ def create_schema():
     if not inspect(engine()).has_table('alembic_version'):
         raise HTTPException(status_code=503, detail='Project storage is not initialized. Run database migrations.')
     with engine().connect() as connection:
-        if MigrationContext.configure(connection).get_current_revision() != '0001_projects':
+        if MigrationContext.configure(connection).get_current_revision() != '0002_scopelock':
             raise HTTPException(status_code=503, detail='Project storage schema is out of date. Run database migrations.')
 
 

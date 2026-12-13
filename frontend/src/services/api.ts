@@ -1,15 +1,15 @@
 import sample from '../../../docs/sample-response.json'
-import type { AnalysisResponse, AnalyzeRequest, ClarifyRequest, ErrorResponse, HealthResponse, ProjectSnapshot, ProjectVersion, CreatedProject } from '../types/api'
+import type { AnalysisResponse, AnalyzeRequest, ClarifyRequest, ErrorResponse, HealthResponse, ProjectSnapshot, ProjectVersion, CreatedProject, ReviewAction, ReviewLink, ReviewView } from '../types/api'
 
 // This is the shared fixture, not the result of analyzing user input.
 export const demoAnalysis: AnalysisResponse = sample as AnalysisResponse
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, reviewToken?: string): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'include',
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(reviewToken ? { 'X-Review-Token': reviewToken } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   if (!response.ok) {
@@ -27,4 +27,10 @@ export const api = {
   getProject: (id: string) => request<ProjectVersion>(`/api/projects/${encodeURIComponent(id)}`),
   getProjectVersions: (id: string) => request<ProjectVersion[]>(`/api/projects/${encodeURIComponent(id)}/versions`),
   saveProject: (id: string, expected_version: number, snapshot: ProjectSnapshot) => request<ProjectVersion>(`/api/projects/${encodeURIComponent(id)}/versions`, { expected_version, snapshot }),
+  createReview: (id: string, version_number: number) => request<{ id: string; token: string; expires_at: string }>(`/api/projects/${encodeURIComponent(id)}/review-links`, { version_number, expires_in_hours: 72 }),
+  listReviews: (id: string) => request<ReviewLink[]>(`/api/projects/${encodeURIComponent(id)}/review-links`),
+  revokeReview: (id: string, link: string) => request<{ revoked: boolean }>(`/api/projects/${encodeURIComponent(id)}/review-links/${encodeURIComponent(link)}/revoke`, {}),
+  approveBaseline: (id: string, link: string) => request<{ id: string }>(`/api/projects/${encodeURIComponent(id)}/review-links/${encodeURIComponent(link)}/baseline`, {}),
+  getReview: (id: string, token: string) => request<ReviewView>(`/api/reviews/${encodeURIComponent(id)}`, undefined, token),
+  reviewAction: (id: string, token: string, body: { requirement_id: string; action: 'approve' | 'request_revision'; comment: string }) => request<ReviewAction>(`/api/reviews/${encodeURIComponent(id)}/actions`, body, token),
 }
