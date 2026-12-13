@@ -43,6 +43,13 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - The full backend suite passed 60 tests, including scenario isolation, cycles, duplicate edges, invalid references, comparison, authorization, stale and concurrent application. Frontend type checking and the build passed. Browser testing created a demo scenario with a potential invoice component and relationship, saved and applied it, verified ImpactGraph priority recalculation, and confirmed that the edited brief and checklist remained intact.
 - Remaining: broader scenario comparison and responsive browser tests, PostgreSQL concurrency, integrated judge workflow, and final reliability work. The frontend build currently reports a bundle-size warning.
 
+## Milestone 5 — reliability in progress
+
+- Added a 2 MiB default request-body limit, including streamed bodies, and a configurable per-process, per-network-peer limit for analysis and clarification. Errors retain CORS headers and report safe messages and `Retry-After` where applicable. This is not distributed and may group users behind a proxy; production needs an appropriate trusted edge limiter.
+- Disabled Gemini and OpenAI SDK automatic retries so quota errors are not retried invisibly. ScopePilot retries transient 5xx failures once with a bounded delay and reports timeouts and provider errors without provider details or credentials.
+- The complete backend suite passed 67 tests, including streaming size limits, rate-limit responses, CORS, quota behavior, bounded transient retries and safe error messages. Tests used mocked providers; no live AI call was made.
+- Remaining: comprehensive error/retry browser checks, distributed rate limiting before production, broader request/graph limits, responsive review, PostgreSQL verification and the integrated demo journey.
+
 ## Open risks
 
 - Real AI provider availability and quotas require continued verification.

@@ -51,12 +51,16 @@ If `py -3` cannot find Python, use the installed Python executable directly. Ope
 | `GEMINI_MODEL` | Backend | `gemini-3.5-flash` was tested with this integration |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Backend | Alternative provider credentials and model |
 | `AI_TIMEOUT_SECONDS` | Backend | Positive provider request timeout |
+| `MAX_REQUEST_BYTES` | Backend | Maximum request body in bytes; default 2 MiB |
+| `AI_REQUESTS_PER_MINUTE` | Backend | Per-process analysis and clarification limit per network peer; default 12 |
 | `CORS_ORIGINS` | Backend | Comma-separated exact frontend origins, without trailing slash |
 | `DATABASE_URL` | Backend | Local SQLite URL or private PostgreSQL connection URL |
 | `COOKIE_SECURE` | Backend | `false` for local HTTP only; `true` for HTTPS |
 | `VITE_API_BASE_URL` | Frontend build | Public backend origin, e.g. `https://your-api.onrender.com` |
 
 Vite embeds `VITE_` variables in public browser code. Never put API keys there. Real `.env` files are ignored; production keys belong only in the backend host's secret environment settings.
+
+The built-in limiter is an in-memory, per-process safeguard and uses the socket peer rather than untrusted forwarded headers. Behind a shared proxy it may group users together; across workers or replicas it is not a shared quota. Configure an appropriate trusted edge rate limiter before production deployment. Provider SDK automatic retries are disabled; ScopePilot retries a transient server failure once and does not automatically retry quota errors.
 
 ## Deployment
 

@@ -14,6 +14,7 @@ from app.project_store.routes import router as project_router
 from app.project_store.reviews import router as review_router
 from app.project_store.scenarios import router as scenario_router
 from app.config import get_settings
+from app.middleware import RequestProtection
 from app.schemas.api import ErrorDetail, ErrorResponse
 from app.schemas.validation import SemanticValidationError
 from app.services.ai_client import AIProviderError
@@ -36,6 +37,7 @@ def create_app() -> FastAPI:
         description="AI-powered project requirement auditing with Dependency Intelligence.",
     )
 
+    app.add_middleware(RequestProtection, max_bytes=settings.max_request_bytes, ai_requests_per_minute=settings.ai_requests_per_minute)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.get_cors_origins(),

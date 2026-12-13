@@ -57,6 +57,8 @@ class AIProviderError(Exception):
 def _safe_provider_error(exc: Exception) -> AIProviderError:
     """Map provider status without exposing provider response text or secrets."""
     code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if isinstance(exc, TimeoutError) or type(exc).__name__ in {'APITimeoutError', 'TimeoutException', 'ConnectTimeout', 'ReadTimeout', 'WriteTimeout', 'PoolTimeout'}:
+        return AIProviderError("AI provider timed out. Please retry when the service is available.", code="AI_TIMEOUT")
     if code == 429:
         return AIProviderError("AI provider rate limit or quota reached. Check provider usage before retrying.", code="AI_RATE_LIMITED")
     if code in (401, 403):
@@ -148,7 +150,8 @@ class GeminiAIClient:
             client = genai.Client(
                 api_key=self._settings.gemini_api_key,
                 http_options=types.HttpOptions(
-                    timeout=int(self._settings.ai_timeout_seconds * 1000)
+                    timeout=int(self._settings.ai_timeout_seconds * 1000),
+                    retry_options=types.HttpRetryOptions(attempts=1),
                 ),
             )
             config = types.GenerateContentConfig(
@@ -218,16 +221,26 @@ class OpenAIAIClient:
             client = OpenAI(
                 api_key=self._settings.openai_api_key,
                 timeout=self._settings.ai_timeout_seconds,
+                max_retries=0,
             )
-            completion = client.beta.chat.completions.parse(
-                model=self._settings.openai_model,
-                messages=[
-                    {"role": "system", "content": _SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt},
-                ],
-                response_format=AIAnalysisDraft,
-                temperature=0.1,
-            )
+            for attempt in range(2):
+                try:
+                    completion = client.beta.chat.completions.parse(
+                        model=self._settings.openai_model,
+                        messages=[
+                            {"role": "system", "content": _SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt},
+                        ],
+                        response_format=AIAnalysisDraft,
+                        temperature=0.1,
+                    )
+                    break
+                except Exception as exc:
+                    status = getattr(exc, 'status_code', None)
+                    if attempt == 0 and isinstance(status, int) and 500 <= status <= 599:
+                        time.sleep(0.5)
+                        continue
+                    raise
             parsed = completion.choices[0].message.parsed
             if parsed is None:
                 raise AIProviderError("AI provider returned an empty parsed response.")

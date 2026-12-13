@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     openai_api_key: str = Field(default="")
     openai_model: str = Field(default="gpt-4o-mini")
     ai_timeout_seconds: float = Field(default=30.0, gt=0)
+    max_request_bytes: int = Field(default=2097152, ge=1024, le=10485760)
+    ai_requests_per_minute: int = Field(default=12, ge=1, le=1000)
     database_url: str = Field(default='sqlite:///./scopepilot.db')
     cookie_secure: bool = Field(default=True)
     cors_origins: str = Field(
