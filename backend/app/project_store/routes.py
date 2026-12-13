@@ -21,6 +21,7 @@ class Snapshot(StrictModel):
     editable_brief: str = Field(max_length=200000)
     is_demo: bool = False
     question_labels: dict[str, str] = Field(default_factory=dict)
+    request_draft: str | None = Field(default=None, max_length=200000)
 
 
 class SaveVersion(StrictModel):

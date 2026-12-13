@@ -26,7 +26,7 @@ def client(tmp_path, monkeypatch):
 
 def test_project_owner_and_immutable_versions(client):
     analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
-    snapshot = {'analysis': analysis, 'editable_brief': 'My draft', 'question_labels': {'question-1': 'What should happen?'}}
+    snapshot = {'analysis': analysis, 'editable_brief': 'My draft', 'question_labels': {'question-1': 'What should happen?'}, 'request_draft': 'A later request draft'}
     created = client.post('/api/projects', json=snapshot)
     assert created.status_code == 201, created.text
     body = created.json()
@@ -47,6 +47,8 @@ def test_project_owner_and_immutable_versions(client):
     assert [v['number'] for v in history] == [1, 2]
     assert history[0]['snapshot']['editable_brief'] == 'My draft'
     assert history[0]['snapshot']['question_labels'] == {'question-1': 'What should happen?'}
+    assert history[0]['snapshot']['request_draft'] == 'A later request draft'
+    assert history[0]['snapshot']['analysis']['original_request'] == analysis['original_request']
     assert client.get(f'/api/projects/{project_id}/versions', headers={'X-Project-Owner': 'wrong'}).status_code == 404
     assert client.post(f'/api/projects/{project_id}/versions', headers=owner, json={'expected_version': 1, 'snapshot': snapshot}).status_code == 409
     assert client.get(f'/api/projects/{project_id}', headers=owner).json()['snapshot']['editable_brief'] == 'Updated draft'

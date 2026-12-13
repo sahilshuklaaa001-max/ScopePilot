@@ -15,9 +15,10 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Added explicit project saving and restoration of the latest project in the same browser. Browser testing saved a demo, edited its brief and checklist, saved a second version, and restored those edits after refresh. The UI warns about unsaved changes.
 - Verification: 50 backend tests passed (one pytest cache-permission warning); frontend TypeScript and production build passed. Browser restoration was tested with an isolated local SQLite database; no real AI provider was used.
 - Question labels are persisted with each new snapshot so clarification history remains readable after restoration; legacy snapshots default to an empty label map.
+- Project snapshots also preserve the current request draft separately from the immutable original request; older snapshots restore the original request as the draft. Unsaved changes still require an explicit save.
 - Added browser-local saved-project selection and read-only version history. Browser testing created a second demo, reopened the first, inspected version 1 and verified that its version 2 brief and checklist were intact. Only project identifiers are stored in browser storage; owner capabilities stay in HTTP-only cookies.
 - Updated the Docker image to include and run migrations and the Render configuration to require a database URL. Docker daemon unavailable locally, so the image and PostgreSQL are not yet verified; no deployment was attempted.
-- Still incomplete: preservation of unsaved request drafts, PostgreSQL verification, cross-site cookie testing, and deployment verification. Cookie-based ownership currently ties access to the browser; a secure recovery or transfer mechanism needs design. Do not treat this milestone as complete.
+- Still incomplete: PostgreSQL verification, cross-site cookie testing, and deployment verification. Cookie-based ownership currently ties access to the browser; a secure recovery or transfer mechanism needs design. A draft with no analysis cannot yet be saved. Do not treat this milestone as complete.
 - Local database setup: configure `DATABASE_URL`, then run `python -m alembic upgrade head` from `backend`; local HTTP also requires `COOKIE_SECURE=false`. Production cookies require HTTPS and `COOKIE_SECURE=true`.
 
 ## Open risks

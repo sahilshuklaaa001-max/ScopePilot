@@ -63,8 +63,8 @@ function App() {
   const [selectedProject, setSelectedProject] = useState('')
   const [versions, setVersions] = useState<ProjectVersion[]>([])
   const [viewedVersion, setViewedVersion] = useState<ProjectVersion | null>(null)
-  const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels }) : ''
-  const hasUnsavedChanges = (!!result && currentSnapshot !== savedSnapshot) || (!!input.trim() && (!result || input !== result.original_request))
+  const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels, request_draft: input }) : ''
+  const hasUnsavedChanges = (!!result && currentSnapshot !== savedSnapshot) || (!result && !!input.trim())
 
   useEffect(() => {
     if (!hasUnsavedChanges) return
@@ -82,12 +82,12 @@ function App() {
         setProjectBusy(true)
         const version = await api.getProject(id)
         if (!active) return
-        setResult(version.snapshot.analysis); setInput(version.snapshot.analysis.original_request)
+        setResult(version.snapshot.analysis); setInput(version.snapshot.request_draft ?? version.snapshot.analysis.original_request)
         setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
         setQuestionLabels(version.snapshot.question_labels)
         setSaved({ id, version: version.number }); setWorkspaceVersion(v => v + 1)
         setSelectedProject(id)
-        setSavedSnapshot(JSON.stringify(version.snapshot))
+        setSavedSnapshot(JSON.stringify({ ...version.snapshot, request_draft: version.snapshot.request_draft ?? version.snapshot.analysis.original_request }))
         setProjectMessage(`Restored saved version ${version.number}.`)
       } catch { if (active) setProjectMessage('Could not restore the saved project. Check the connection and reload to retry.') }
       finally { if (active) setProjectBusy(false) }
@@ -100,7 +100,7 @@ function App() {
     if (!result || projectBusy) return
     setProjectBusy(true); setProjectMessage('')
     try {
-      const snapshot = { analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels }
+      const snapshot = { analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels, request_draft: input }
       if (saved) {
         const version = await api.saveProject(saved.id, saved.version, snapshot)
         setSaved({ ...saved, version: version.number }); setProjectMessage(`Saved version ${version.number}.`)
@@ -127,10 +127,10 @@ function App() {
     setProjectBusy(true); setProjectMessage('')
     try {
       const version = await api.getProject(selectedProject)
-      setResult(version.snapshot.analysis); setInput(version.snapshot.analysis.original_request)
+      setResult(version.snapshot.analysis); setInput(version.snapshot.request_draft ?? version.snapshot.analysis.original_request)
       setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
       setQuestionLabels(version.snapshot.question_labels); setSaved({ id: selectedProject, version: version.number })
-      setSavedSnapshot(JSON.stringify(version.snapshot)); setWorkspaceVersion(v => v + 1)
+      setSavedSnapshot(JSON.stringify({ ...version.snapshot, request_draft: version.snapshot.request_draft ?? version.snapshot.analysis.original_request })); setWorkspaceVersion(v => v + 1)
       setVersions([]); setViewedVersion(null); setSection('Overview')
       try { localStorage.setItem(LAST_PROJECT_KEY, selectedProject) } catch { /* Still usable until reload. */ }
       setProjectMessage(`Opened saved version ${version.number}.`)
