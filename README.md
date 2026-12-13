@@ -42,6 +42,8 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 If `py -3` cannot find Python, use the installed Python executable directly. Open `http://127.0.0.1:5173/`; backend health is at `http://127.0.0.1:8000/health`. Start the backend from `backend/` so it loads `.env`, and restart it after configuration changes. Run `python -m pytest` in `backend/` and `npm run build` in `frontend/`.
 
+With Node.js 24 or later, run the focused demo-resolution tests from `frontend/` with `node --test tests/demoResolution.test.mjs`.
+
 ## Configuration
 
 | Variable | Location | Purpose |
@@ -70,5 +72,5 @@ The root `render.yaml` describes a Docker web service and a static site. Before 
 
 - EvidenceGuard verifies quotations and uses conservative heuristics; quotation matches and conflict warnings do not prove semantic correctness. Review results before treating scope as agreed.
 - The stateless clarification contract accepts answers only for questions present in the previous analysis. A saved historical question can be reopened as a new project version through Version history; related requirements and the brief still need manual review.
-- Save a project explicitly to preserve its analysis, brief and checklist; unsaved edits are lost on reload. Project access currently depends on an HTTP-only owner cookie and an identifier remembered in the same browser. Clearing browser storage or cookies can make projects inaccessible. Demo clarification records sample answers without live AI analysis.
+- Save a project explicitly to preserve its analysis, brief and checklist; unsaved edits are lost on reload. Project access currently depends on an HTTP-only owner cookie and an identifier remembered in the same browser. Clearing browser storage or cookies can make projects inaccessible. Demo clarification records answers without AI analysis; a person may explicitly match an answer to a requirement and must review any revision or possible contradiction.
 - Provider output and model availability depend on account access, quota and service availability. `GET /health` does not verify AI connectivity.

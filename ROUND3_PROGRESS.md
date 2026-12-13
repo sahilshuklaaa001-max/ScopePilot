@@ -27,14 +27,14 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Added owner and reviewer interfaces. An isolated browser test created a demo link, approved a confirmed requirement, requested a revision for an unclear requirement, verified the recorded actions, and revoked the link. One disposable local test link was displayed during testing and was immediately revoked; no API key was involved.
 - Verification: 52 backend tests passed, including concurrent duplicate actions, expiry, revocation, stale approvals and baseline guards; frontend TypeScript and production build passed. Only SQLite was tested.
 - Added owner-visible baseline metadata, version comparisons including evidence and graph changes, and historical decision reopening as a new optimistic version. Reopening preserves existing requirements, evidence and edited brief, restores recorded historical paths, recalculates priorities, and warns that related scope still needs manual review. A browser test verified comparison; backend tests cover reopening, duplicate/cyclic paths, immutable prior versions and ID conflicts.
-- Remaining: browser verification of a complete reopened-decision workflow, stronger review security/concurrency testing, and PostgreSQL verification. The full ScopeLock milestone is not yet verified. See `docs/SCOPELOCK_API.md`.
+- Browser testing also reopened a previously resolved demo decision from an earlier snapshot, recorded a revised answer and explicitly revised the selected requirement while retaining both earlier and newer evidence. Remaining: stronger review security/concurrency testing and PostgreSQL verification. See `docs/SCOPELOCK_API.md`.
 
 ## Milestone 3 — ScopeGate in progress
 
 - Added a deterministic weighted readiness engine and dashboard with completeness, evidence, decision resolution, acceptance criteria and dependency-risk dimensions. Empty or unidentified data scores zero where appropriate; graph priority is recalculated and the score is explicitly labelled a heuristic, not a probability.
 - Added requirement-linked owner-suggested and client-confirmed acceptance criteria. Confirmed claims require exact source quotations, with an explicit warning that quotation matches do not prove correct interpretation. Criteria persist in versioned project snapshots and are included in comparisons.
 - Tests cover fixed scoring, empty projects, recalculation, forged evidence and orphaned criteria. The complete backend suite passed 57 tests; frontend type checking and the production build passed. Browser testing displayed the demo score, added a suggested criterion, saved it and restored it after refresh. See `docs/SCOPEGATE.md` for weights and limits.
-- Remaining: broader end-to-end and PostgreSQL testing, plus the integrated judge workflow. ScopeLock's full reopening journey also remains to be browser-tested.
+- Remaining: broader end-to-end and PostgreSQL testing.
 
 ## Milestone 4 — ScopeTwin in progress
 
@@ -49,6 +49,14 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Disabled Gemini and OpenAI SDK automatic retries so quota errors are not retried invisibly. ScopePilot retries transient 5xx failures once with a bounded delay and reports timeouts and provider errors without provider details or credentials.
 - The complete backend suite passed 67 tests, including streaming size limits, rate-limit responses, CORS, quota behavior, bounded transient retries and safe error messages. Tests used mocked providers; no live AI call was made.
 - Remaining: comprehensive error/retry browser checks, distributed rate limiting before production, broader request/graph limits, responsive review, PostgreSQL verification and the integrated demo journey.
+
+## Milestone 6 — integrated demo in progress
+
+- Added an explicit manual demo resolution flow. A person selects the recorded answer and requirement and attests to the match; no AI inference is claimed. Revising a previously confirmed requirement requires an additional acknowledgment, preserves earlier evidence and warns about possible contradictions.
+- Added a project-journey guide and a brief-page indicator for an approved saved baseline. Unsaved changes are explicitly excluded from that approval.
+- Browser testing followed an isolated demo through recorded answers, two manual resolutions, an edited brief, a version-bound review of all four requirements, and creation of an approved baseline. The brief identified the approved saved version and warned that later unsaved edits were excluded. A separate demo verified reopening a historical decision and explicitly recording a revised answer with both prior and new evidence. The demo review link was revoked after the test.
+- Four focused frontend tests passed for manual resolution and preservation, and the complete backend suite passed 67 tests. The frontend build passed with a bundle-size warning. No live AI was used in these demo tests.
+- Remaining: complete cross-module journey in one browser session including ScopeTwin and ScopeGate, responsive and failure/retry checks, PostgreSQL testing and final deployment-readiness review.
 
 ## Open risks
 

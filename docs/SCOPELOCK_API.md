@@ -18,4 +18,4 @@ The frontend puts the secret in the URL fragment, sends it only in the review he
 
 Reopening preserves the original request, clarification history, classifications and edited brief. It recalculates priorities and warns the owner to review potentially affected requirements and the brief manually; it does not infer which confirmed requirement corresponds to the decision. If a historical node or edge ID now has different contents, reopening fails instead of overwriting it. A newly reopened version is not covered by an older baseline.
 
-**Incomplete:** full browser verification of reopening and PostgreSQL concurrency verification remain required. A review link is a bearer capability: anyone holding it can access the shared version until expiry or revocation. This is not a substitute for identity verification.
+**Incomplete:** PostgreSQL concurrency verification and broader cross-browser testing remain required. A review link is a bearer capability: anyone holding it can access the shared version until expiry or revocation. This is not a substitute for identity verification.

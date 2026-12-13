@@ -18,8 +18,8 @@ const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
   { label: 'ClarifyLoop', icon: Activity },
   { label: 'ScopeTwin', icon: Waypoints },
   { label: 'ScopeGate', icon: ShieldCheck },
-  { label: 'Project Brief', icon: FileText },
   { label: 'ScopeLock', icon: ShieldCheck },
+  { label: 'Project Brief', icon: FileText },
 ]
 function Button({ children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button className={`button ${className}`} {...props}>{children}</button>
@@ -66,6 +66,7 @@ function App() {
   const [workspaceVersion, setWorkspaceVersion] = useState(0)
   const [briefDraft, setBriefDraft] = useState<string | undefined>()
   const [saved, setSaved] = useState<{ id: string; version: number } | null>(null)
+  const [approvedVersions, setApprovedVersions] = useState<number[]>([])
   const [projectBusy, setProjectBusy] = useState(true)
   const [projectMessage, setProjectMessage] = useState('')
   const [savedSnapshot, setSavedSnapshot] = useState('')
@@ -83,6 +84,13 @@ function App() {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [hasUnsavedChanges, scenarioDraftDirty])
+
+  useEffect(() => {
+    let active = true
+    setApprovedVersions([])
+    if (saved) api.listBaselines(saved.id).then(items => { if (active) setApprovedVersions(items.map(item => item.version_number)) }).catch(() => { if (active) setApprovedVersions([]) })
+    return () => { active = false }
+  }, [saved?.id, saved?.version, section])
 
   useEffect(() => {
     let active = true
@@ -238,6 +246,7 @@ function App() {
       <div className="content">
         <div className="overview-detail project-toolbar"><div><strong>{result ? saved ? `Project · version ${saved.version}${hasUnsavedChanges ? ' · Unsaved changes' : ' · Saved'}` : 'Unsaved project' : 'Saved projects'}</strong><p>Projects are available in this browser. Save changes before switching or refreshing.</p>{projectMessage && <p role="status">{projectMessage}</p>}</div><div className="request-actions project-controls">{projectIds.length > 0 && <><label htmlFor="saved-projects">Open saved project</label><select id="saved-projects" value={selectedProject} disabled={projectBusy} onChange={e => setSelectedProject(e.target.value)}><option value="">Choose a project</option>{projectIds.map((id, index) => <option key={id} value={id}>Project {index + 1} · {id.slice(0, 8)}</option>)}</select><Button className="secondary" disabled={projectBusy || !selectedProject} onClick={openProject}>Open</Button></>}{saved && <Button className="secondary" disabled={projectBusy} onClick={showVersions}>Version history</Button>}{result && <Button className="secondary" disabled={projectBusy} onClick={saveWorkspace}>{projectBusy ? 'Working…' : 'Save project'}</Button>}</div></div>
         {result && appliedScenario && <div className="impact-note" role="note"><strong>Applied scenario: {appliedScenario.name}.</strong> These assumptions are hypothetical and are not confirmed scope: {appliedScenario.assumptions.map(a => a.description).join(' · ')}</div>}
+        {section === 'Project Brief' && saved && approvedVersions.includes(saved.version) && <div className="impact-note" role="status"><strong>Version {saved.version} has an approved baseline.</strong> {hasUnsavedChanges ? 'Your current unsaved edits are not included in that approval.' : 'The saved brief belongs to that reviewed version.'}</div>}
         {versions.length > 0 && <section className="card dashboard-section" aria-label="Project version history"><h2>Version history</h2><p>Snapshots are read-only. Viewing an earlier version does not change the current workspace.</p><div className="request-actions">{versions.map(v => <Button key={v.id} className="secondary" onClick={() => { setViewedVersion(v); setVersionDiff(null) }}>Version {v.number} · {new Date(v.created_at).toLocaleString()}</Button>)}<Button className="secondary" onClick={() => { setVersions([]); setViewedVersion(null); setVersionDiff(null) }}>Close history</Button></div>{viewedVersion && <div><h3>Version {viewedVersion.number}: {viewedVersion.snapshot.analysis.project_title}</h3><p>{viewedVersion.snapshot.is_demo ? 'Demo data · ' : ''}{viewedVersion.snapshot.analysis.requirements.length} requirements · {viewedVersion.snapshot.analysis.clarification_questions.length} open questions</p><label htmlFor="version-brief">Saved brief (read-only)</label><textarea id="version-brief" readOnly value={viewedVersion.snapshot.editable_brief} /><Button className="secondary" disabled={projectBusy} onClick={() => void compareVersion(viewedVersion)}>Compare with current version</Button>{versionDiff && <VersionComparison diff={versionDiff} />}{saved && viewedVersion.number !== saved.version && viewedVersion.snapshot.analysis.clarification_questions.length > 0 && <section><h3>Reopen a historical decision</h3><p>Reopening creates a version and preserves the current requirements, evidence and edited brief. Review them manually afterward.</p>{hasUnsavedChanges && <p>Save your changes before reopening a decision.</p>}{viewedVersion.snapshot.analysis.clarification_questions.map(q => <div key={q.id}><p>{q.question}</p><Button className="secondary" disabled={projectBusy || hasUnsavedChanges || !!result?.clarification_questions.some(current => current.id === q.id || current.decision_node_id === q.decision_node_id)} onClick={() => void reopenDecision(viewedVersion, q.id)}>Reopen decision</Button></div>)}</section>}</div>}</section>}
         <div inert={projectBusy || undefined}>
         {(section === 'Overview' || section === 'New Analysis') ? <>
@@ -271,6 +280,7 @@ function App() {
             <Card className="summary-card"><div className="summary-top"><span>PROJECT OBJECTIVE</span><Check size={18} /></div><p className="objective">{result.project_objective}</p><div className="summary-foot">A starting point for your brief <ArrowDownRight size={15} /></div></Card>
           </div> : <Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>Your next project starts with a request.</strong><p>Analysis highlights will appear here once you’re ready to begin.</p></div><span>NOTHING HERE YET</span></Card>}
           {result && <div className="overview-detail"><div><strong>Unresolved decisions</strong><p>{result.clarification_questions.length ? result.clarification_questions.map(q => q.question).join(' · ') : 'No open questions identified.'}</p></div><Button className="secondary" onClick={() => navigate('Requirements')}>Review analysis <ArrowRight size={15} /></Button></div>}
+          {result && <section className="card dashboard-empty" aria-label="Project journey"><h2>Your project journey</h2><p>Review the evidence, explore potential impact and clarify decisions. Save your project to create scenarios and request scope review.</p><div className="request-actions project-controls">{([['Requirements', '1 · Evidence'], ['ImpactGraph', '2 · Impact'], ['ClarifyLoop', '3 · Clarify'], ['ScopeTwin', '4 · Scenarios'], ['ScopeGate', '5 · Readiness'], ['ScopeLock', '6 · Review'], ['Project Brief', '7 · Brief']] as [Section, string][]).map(([destination, label]) => <Button key={destination} className="secondary" onClick={() => navigate(destination)}>{label}</Button>)}</div></section>}
           <div className="bottom-line"><span>BUILT FOR MORE CONFIDENT PROJECTS</span><span>ScopePilot © 2026</span></div>
         </> : section === 'ScopeLock' ? <ScopeLockOwner project={saved} dirty={hasUnsavedChanges} /> : section === 'ScopeTwin' && result ? <ScopeTwin project={saved} data={result} demo={demo} dirty={hasUnsavedChanges} onApply={applyScenario} onDraftChange={setScenarioDraftDirty} /> : section === 'ScopeGate' && result ? <ScopeGate data={result} demo={demo} criteria={criteria} onChange={setCriteria} /> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} onClarify={() => navigate('ClarifyLoop')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : section === 'ClarifyLoop' && result ? <ClarifyLoop data={result} demo={demo} questionLabels={questionLabels} onApply={next => { rememberQuestions(next); setResult(next) }} /> : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
         {result && <div hidden={section !== 'Project Brief'}><ProjectBrief key={workspaceVersion} data={result} demo={demo} initialBrief={briefDraft} onBriefChange={setBriefDraft} onChecklistChange={(id, completed) => setResult(current => current ? { ...current, deliverables_checklist: current.deliverables_checklist.map(d => d.id === id ? { ...d, completed } : d) } : current)} /></div>}
