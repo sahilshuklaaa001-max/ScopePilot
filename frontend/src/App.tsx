@@ -1,10 +1,10 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Activity, ArrowDownRight, ArrowRight, Check, ChevronRight, CircleAlert, ClipboardList, FileText, GitBranch, LayoutDashboard, LoaderCircle, PanelLeft, Plus, ScanLine, ShieldCheck, Sparkles, Waypoints, X } from 'lucide-react'
 import { api, demoAnalysis } from './services/api'
 import type { AnalysisResponse } from './types/api'
 import { Dashboard } from './Dashboard'
 import { ImpactGraph } from './ImpactGraph'
-import { ProjectBrief } from './ProjectBrief'
+import { ProjectBrief, generatedBrief } from './ProjectBrief'
 import { ClarifyLoop } from './ClarifyLoop'
 
 type Section = 'Overview' | 'New Analysis' | 'Requirements' | 'ImpactGraph' | 'Project Brief' | 'ClarifyLoop'
@@ -43,15 +43,70 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [questionLabels, setQuestionLabels] = useState<Record<string, string>>({})
   const [workspaceVersion, setWorkspaceVersion] = useState(0)
+  const [briefDraft, setBriefDraft] = useState<string | undefined>()
+  const [saved, setSaved] = useState<{ id: string; version: number } | null>(null)
+  const [projectBusy, setProjectBusy] = useState(true)
+  const [projectMessage, setProjectMessage] = useState('')
+  const [savedSnapshot, setSavedSnapshot] = useState('')
+  const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo }) : ''
+  const hasUnsavedChanges = !!result && currentSnapshot !== savedSnapshot
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [hasUnsavedChanges])
+
+  useEffect(() => {
+    let active = true
+    async function restore() {
+      try {
+        const id = localStorage.getItem('scopepilot.last-project-id')
+        if (!id) return
+        setProjectBusy(true)
+        const version = await api.getProject(id)
+        if (!active) return
+        setResult(version.snapshot.analysis); setInput(version.snapshot.analysis.original_request)
+        setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
+        setSaved({ id, version: version.number }); setWorkspaceVersion(v => v + 1)
+        setSavedSnapshot(JSON.stringify(version.snapshot))
+        setProjectMessage(`Restored saved version ${version.number}.`)
+      } catch { if (active) setProjectMessage('Could not restore the saved project. Check the connection and reload to retry.') }
+      finally { if (active) setProjectBusy(false) }
+    }
+    void restore()
+    return () => { active = false }
+  }, [])
+
+  async function saveWorkspace() {
+    if (!result || projectBusy) return
+    setProjectBusy(true); setProjectMessage('')
+    try {
+      const snapshot = { analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo }
+      if (saved) {
+        const version = await api.saveProject(saved.id, saved.version, snapshot)
+        setSaved({ ...saved, version: version.number }); setProjectMessage(`Saved version ${version.number}.`)
+      } else {
+        const created = await api.createProject(snapshot)
+        const id = created.version.project_id
+        setSaved({ id, version: created.version.number })
+        try { localStorage.setItem('scopepilot.last-project-id', id); setProjectMessage('Project saved in this browser.') }
+        catch { setProjectMessage('Project saved, but this browser could not remember it for restoration.') }
+      }
+      setSavedSnapshot(JSON.stringify(snapshot))
+    } catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not save project.') }
+    finally { setProjectBusy(false) }
+  }
   function rememberQuestions(analysis: AnalysisResponse, replace = false) {
     setQuestionLabels(current => ({ ...(replace ? {} : current), ...Object.fromEntries(analysis.clarification_questions.map(q => [q.id, q.question])) }))
   }
 
   function navigate(next: Section) {
     if (next === 'New Analysis') {
-      if (loading) return
+      if (loading || projectBusy) return
       if ((input.trim() || result) && !window.confirm('Start a new analysis? Your current request and analysis will be cleared.')) return
-      setInput(''); setResult(null); setDemo(false); setError(''); setQuestionLabels({})
+      setInput(''); setResult(null); setDemo(false); setError(''); setQuestionLabels({}); setSaved(null); setBriefDraft(undefined)
     }
     setSection(next); setMenuOpen(false)
   }
@@ -59,6 +114,7 @@ function App() {
     if ((result || input.trim()) && !window.confirm('Load the example? Your current request and analysis will be replaced.')) return
     setInput(demoAnalysis.original_request)
     setResult(demoAnalysis)
+    setSaved(null); setBriefDraft(undefined)
     setWorkspaceVersion(version => version + 1)
     rememberQuestions(demoAnalysis, true)
     setDemo(true)
@@ -68,7 +124,7 @@ function App() {
     if (!input.trim()) { setError('Add a project request to get started.'); return }
     if (result && !window.confirm('Run a new analysis? The current analysis and brief edits will be replaced if it succeeds.')) return
     setError(''); setLoading(true)
-    try { const next = await api.analyze({ original_request: input }); setResult(next); setWorkspaceVersion(version => version + 1); rememberQuestions(next, true); setDemo(false) }
+    try { const next = await api.analyze({ original_request: input }); setResult(next); setSaved(null); setBriefDraft(undefined); setWorkspaceVersion(version => version + 1); rememberQuestions(next, true); setDemo(false) }
     catch (cause) { setError(cause instanceof TypeError ? 'Could not reach the analysis service. Check the backend connection and try again.' : cause instanceof Error ? cause.message : 'Analysis is unavailable. Please try again.') }
     finally { setLoading(false) }
   }
@@ -87,6 +143,8 @@ function App() {
     <main className="main">
       <header className="topbar"><div className="breadcrumb"><button className="mobile-menu icon-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><PanelLeft size={21} /></button><span>Workspace</span><ChevronRight size={14} /><strong>{section}</strong></div><div className="top-actions"><span className="status-dot" /> <span className="workspace-status">Your workspace</span><span className="top-avatar">HR</span></div></header>
       <div className="content">
+        {result && <div className="overview-detail"><div><strong>{saved ? `Project · version ${saved.version}${hasUnsavedChanges ? ' · Unsaved changes' : ' · Saved'}` : 'Unsaved project'}</strong><p>Save to restore this version in this browser after refresh.</p>{projectMessage && <p role="status">{projectMessage}</p>}</div><Button className="secondary" disabled={projectBusy} onClick={saveWorkspace}>{projectBusy ? 'Saving…' : 'Save project'}</Button></div>}
+        {!result && projectMessage && <p role="status" className="analysis-notice">{projectMessage}</p>}
         {(section === 'Overview' || section === 'New Analysis') ? <>
           <div className="page-heading"><div><div className="eyebrow"><span /> YOUR PROJECT WORKSPACE</div><h1>Clarity starts here<span>.</span></h1><p>Turn a project request into a clearer path forward.</p></div><Badge tone="teal"><Activity size={13} /> WORKSPACE READY</Badge></div>
           <div className="intro-grid">
@@ -94,9 +152,9 @@ function App() {
               <div className="card-heading"><div className="heading-icon teal"><ScanLine size={20} /></div><div><div className="section-kicker">START WITH THE DETAILS</div><h2>New project analysis</h2></div><span className="step">01 <span>/ 03</span></span></div>
               <p className="card-description">Every great project starts with understanding the ask. Paste your client’s request below to get started.</p>
               <label htmlFor="request" className="input-label">PROJECT REQUEST <span>CLIENT'S WORDS</span></label>
-              <textarea id="request" value={input} disabled={loading} onChange={(event) => { setInput(event.target.value); setError('') }} placeholder="e.g. We need a website where customers can book classes..." />
+              <textarea id="request" value={input} disabled={loading || projectBusy} onChange={(event) => { setInput(event.target.value); setError('') }} placeholder="e.g. We need a website where customers can book classes..." />
               <div className="input-meta"><span>Include as much context as you have.</span><span>{input.length} characters</span></div>
-              <div className="request-actions"><Button className="primary" onClick={analyze} disabled={loading}><Sparkles size={16} /> Analyse Request <ArrowRight size={16} /></Button><Button className="secondary" onClick={loadExample} disabled={loading}>Load Example</Button></div>
+              <div className="request-actions"><Button className="primary" onClick={analyze} disabled={loading || projectBusy}><Sparkles size={16} /> Analyse Request <ArrowRight size={16} /></Button><Button className="secondary" onClick={loadExample} disabled={loading || projectBusy}>Load Example</Button></div>
               {loading && <LoadingState />}{error && <ErrorState message={error} />}
               <div className="demo-note"><CircleAlert size={15} /><span><strong>Demo available.</strong> Load Example displays sample data, not an AI analysis.</span></div>
             </Card>
@@ -120,7 +178,7 @@ function App() {
           {result && <div className="overview-detail"><div><strong>Unresolved decisions</strong><p>{result.clarification_questions.length ? result.clarification_questions.map(q => q.question).join(' · ') : 'No open questions identified.'}</p></div><Button className="secondary" onClick={() => navigate('Requirements')}>Review analysis <ArrowRight size={15} /></Button></div>}
           <div className="bottom-line"><span>BUILT FOR MORE CONFIDENT PROJECTS</span><span>ScopePilot © 2026</span></div>
         </> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} onClarify={() => navigate('ClarifyLoop')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : section === 'ClarifyLoop' && result ? <ClarifyLoop data={result} demo={demo} questionLabels={questionLabels} onApply={next => { rememberQuestions(next); setResult(next) }} /> : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
-        {result && <div hidden={section !== 'Project Brief'}><ProjectBrief key={workspaceVersion} data={result} demo={demo} /></div>}
+        {result && <div hidden={section !== 'Project Brief'}><ProjectBrief key={workspaceVersion} data={result} demo={demo} initialBrief={briefDraft} onBriefChange={setBriefDraft} onChecklistChange={(id, completed) => setResult(current => current ? { ...current, deliverables_checklist: current.deliverables_checklist.map(d => d.id === id ? { ...d, completed } : d) } : current)} /></div>}
       </div>
     </main>
   </div>

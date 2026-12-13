@@ -8,3 +8,6 @@ openai==3.65.0
 pytest==9.2.0
 httpx==0.29.0
 jsonschema==4.26.0
+SQLAlchemy==2.0.45
+psycopg[binary]==3.3.2
+alembic==1.17.2

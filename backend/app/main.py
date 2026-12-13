@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes import router
+from app.project_store.routes import router as project_router
 from app.config import get_settings
 from app.schemas.api import ErrorDetail, ErrorResponse
 from app.schemas.validation import SemanticValidationError
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(router)
+    app.include_router(project_router)
     return app
 
 

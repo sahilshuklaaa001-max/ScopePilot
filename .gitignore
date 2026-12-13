@@ -20,6 +20,9 @@ venv/
 .mypy_cache/
 .ruff_cache/
 htmlcov/
+*.db
+*.sqlite
+*.sqlite3
 
 # Editor and OS files
 .vscode/
