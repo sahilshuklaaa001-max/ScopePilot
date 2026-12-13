@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
 import { api } from './services/api'
-import type { ReviewAction, ReviewLink, ReviewView } from './types/api'
+import type { ApprovedBaseline, ReviewAction, ReviewLink, ReviewView } from './types/api'
 
 function message(error: unknown) { return error instanceof Error ? error.message : 'The request could not be completed.' }
 
 export function ScopeLockOwner({ project, dirty }: { project: { id: string; version: number } | null; dirty: boolean }) {
   const [links, setLinks] = useState<ReviewLink[]>([])
+  const [baselines, setBaselines] = useState<ApprovedBaseline[]>([])
   const [shareUrl, setShareUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   useEffect(() => {
     let active = true
-    setLinks([]); setShareUrl(''); setNotice('')
-    if (project) api.listReviews(project.id).then(data => { if (active) setLinks(data) }).catch(e => { if (active) setNotice(message(e)) })
+    setLinks([]); setBaselines([]); setShareUrl(''); setNotice('')
+    if (project) Promise.all([api.listReviews(project.id), api.listBaselines(project.id)]).then(([reviews, approved]) => { if (active) { setLinks(reviews); setBaselines(approved) } }).catch(e => { if (active) setNotice(message(e)) })
     return () => { active = false }
   }, [project?.id, project?.version])
   async function create() {
@@ -33,15 +34,17 @@ export function ScopeLockOwner({ project, dirty }: { project: { id: string; vers
       else await api.approveBaseline(project.id, link.id)
       setNotice(action === 'revoke' ? 'Review link revoked.' : 'This version is recorded as an approved baseline.')
       setLinks(await api.listReviews(project.id))
+      setBaselines(await api.listBaselines(project.id))
     } catch (e) { setNotice(message(e)) } finally { setBusy(false) }
   }
   return <div className="dashboard"><div className="dashboard-heading"><div><div className="eyebrow"><span /> SCOPE REVIEW</div><h1>ScopeLock<span>.</span></h1><p>Share a saved version for review and record explicit approvals.</p></div></div>
     {!project ? <div className="card dashboard-empty">Save a project before creating a review link.</div> : <>
       <p className="impact-note">Links expire after 72 hours. Anyone holding a link can review its shared version. Send it only to the intended reviewer.</p>
-      {dirty && <p className="impact-note">Save your changes before sharing a new review.</p>}
+      {dirty && <p className="impact-note">Save your changes before sharing a new review or approving a baseline.</p>}
       <button className="button primary" disabled={busy || dirty} onClick={create}>Create review link for version {project.version}</button>
+      <section className="dashboard-section"><h2>Approved baselines</h2>{baselines.length ? baselines.map(b => <p key={b.id}>Version {b.version_number} · Approved {new Date(b.created_at).toLocaleString()} · Inspect this saved version in Version history.</p>) : <p>No approved baseline yet.</p>}</section>
       {shareUrl && <div className="card dashboard-empty"><label htmlFor="review-link">Private review link — copy it now</label><textarea id="review-link" readOnly value={shareUrl} /><button className="button secondary" onClick={() => void navigator.clipboard.writeText(shareUrl).then(() => setNotice('Review link copied.')).catch(() => setNotice('Copy failed; select the link and copy it manually.'))}>Copy review link</button></div>}
-      {links.length === 0 ? <p>No review links yet.</p> : <section className="dashboard-section"><h2>Review activity</h2>{links.map(link => <article className="card dashboard-empty" key={link.id}><strong>{link.revoked_at ? 'Revoked' : 'Review link'} · Expires {new Date(link.expires_at).toLocaleString()}</strong><p>Shared version ID: {link.version_id} · {link.actions.length} recorded actions</p>{link.actions.map(a => <p key={a.id}>{a.requirement_id}: {a.action === 'approve' ? 'Approved' : `Revision requested — ${a.comment}`}</p>)}<div className="request-actions"><button className="button secondary" disabled={busy || !!link.revoked_at} onClick={() => void act(link, 'revoke')}>Revoke link</button><button className="button secondary" disabled={busy} onClick={() => void act(link, 'baseline')}>Approve baseline</button></div></article>)}</section>}
+      {links.length === 0 ? <p>No review links yet.</p> : <section className="dashboard-section"><h2>Review activity</h2>{links.map(link => <article className="card dashboard-empty" key={link.id}><strong>{link.revoked_at ? 'Revoked' : 'Review link'} · Expires {new Date(link.expires_at).toLocaleString()}</strong><p>Shared version ID: {link.version_id} · {link.actions.length} recorded actions</p>{link.actions.map(a => <p key={a.id}>{a.requirement_id}: {a.action === 'approve' ? 'Approved' : `Revision requested — ${a.comment}`}</p>)}<div className="request-actions"><button className="button secondary" disabled={busy || !!link.revoked_at} onClick={() => void act(link, 'revoke')}>Revoke link</button><button className="button secondary" disabled={busy || dirty} onClick={() => void act(link, 'baseline')}>Approve baseline</button></div></article>)}</section>}
     </>}{notice && <p className="feedback" role="status">{notice}</p>}</div>
 }
 

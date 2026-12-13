@@ -85,6 +85,17 @@ def list_reviews(project_id: str, request: Request, response: Response, owner: O
     return result
 
 
+@router.get('/api/projects/{project_id}/baselines')
+def list_baselines(project_id: str, request: Request, response: Response, owner: OwnerHeader = None):
+    create_schema()
+    with session_factory()() as session:
+        _owned(session, project_id, owner or request.cookies.get('scopepilot_owner'))
+        rows = session.execute(select(ApprovedBaseline, ProjectVersion.number).join(ProjectVersion, ApprovedBaseline.version_id == ProjectVersion.id).where(ApprovedBaseline.project_id == project_id).order_by(ApprovedBaseline.created_at.desc())).all()
+        result = [{'id': baseline.id, 'version_id': baseline.version_id, 'version_number': number, 'review_link_id': baseline.review_link_id, 'created_at': baseline.created_at} for baseline, number in rows]
+    response.headers['Cache-Control'] = 'no-store'
+    return result
+
+
 @router.post('/api/projects/{project_id}/review-links/{link_id}/revoke')
 def revoke_review(project_id: str, link_id: str, request: Request, response: Response, owner: OwnerHeader = None):
     _owner_mutation(request, owner)

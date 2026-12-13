@@ -29,3 +29,7 @@ export interface CreatedProject { version: ProjectVersion }
 export interface ReviewAction { id: string; requirement_id: string; action: 'approve' | 'request_revision'; comment: string; created_at: string }
 export interface ReviewLink { id: string; version_id: string; created_at: string; expires_at: string; revoked_at: string | null; actions: ReviewAction[] }
 export interface ReviewView { version: ProjectVersion; is_current: boolean; expires_at: string; actions: ReviewAction[] }
+export interface ApprovedBaseline { id: string; version_id: string; version_number: number; review_link_id: string; created_at: string }
+export type VersionItem = Record<string, unknown> & { id: string }
+export interface VersionChanges { added: VersionItem[]; removed: VersionItem[]; modified: { before: VersionItem; after: VersionItem }[] }
+export interface VersionDiff { requirements: VersionChanges; questions: VersionChanges; nodes: VersionChanges; edges: VersionChanges; deliverables: VersionChanges; objective_changed: boolean; brief_changed: boolean; clarification_history_changed: boolean }

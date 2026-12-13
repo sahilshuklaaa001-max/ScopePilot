@@ -63,6 +63,6 @@ The root `render.yaml` describes a Docker web service and a static site. Before 
 ## Known limitations
 
 - EvidenceGuard verifies quotations and uses conservative heuristics; quotation matches and conflict warnings do not prove semantic correctness. Review results before treating scope as agreed.
-- The stateless clarification contract accepts answers only for questions present in the previous analysis. Once a decision is resolved and its question removed, that old question ID cannot be revised directly; start a new analysis or retain the decision for review until a revision workflow is agreed.
+- The stateless clarification contract accepts answers only for questions present in the previous analysis. A saved historical question can be reopened as a new project version through Version history; related requirements and the brief still need manual review.
 - Save a project explicitly to preserve its analysis, brief and checklist; unsaved edits are lost on reload. Project access currently depends on an HTTP-only owner cookie and an identifier remembered in the same browser. Clearing browser storage or cookies can make projects inaccessible. Demo clarification records sample answers without live AI analysis.
 - Provider output and model availability depend on account access, quota and service availability. `GET /health` does not verify AI connectivity.

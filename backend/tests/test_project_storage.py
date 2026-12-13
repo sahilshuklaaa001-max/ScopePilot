@@ -129,3 +129,64 @@ def test_review_baseline_requires_every_confirmed_requirement(client):
     baseline = client.post(baseline_path, headers=owner)
     assert baseline.status_code == 200, baseline.text
     assert client.post(baseline_path, headers=owner).json()['id'] == baseline.json()['id']
+    assert client.get(f'/api/projects/{project}/baselines', headers=owner).json()[0]['version_number'] == 1
+    assert client.get(f'/api/projects/{project}/baselines', headers={'X-Project-Owner': 'wrong'}).status_code == 404
+
+
+def test_compare_and_reopen_historical_decision_preserves_unrelated_data(client):
+    from copy import deepcopy
+    analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
+    original = {'analysis': analysis, 'editable_brief': 'Preserve this edited brief', 'is_demo': True}
+    project = client.post('/api/projects', json=original).json()['version']['project_id']
+    owner = {'X-Project-Owner': client.cookies.get('scopepilot_owner')}
+    current = deepcopy(original)
+    data = current['analysis']
+    data['clarification_questions'] = [q for q in data['clarification_questions'] if q['id'] != 'question-payment']
+    data['dependency_graph']['nodes'] = [n for n in data['dependency_graph']['nodes'] if n['id'] != 'decision-payment']
+    data['dependency_graph']['edges'] = [e for e in data['dependency_graph']['edges'] if e['source'] != 'decision-payment']
+    data['clarification_history'].append({'id': 'answer-payment', 'question_id': 'question-payment', 'answer': 'Yes, online payments are needed.'})
+    assert client.post(f'/api/projects/{project}/versions', headers=owner, json={'expected_version': 1, 'snapshot': current}).status_code == 201
+    comparison = client.get(f'/api/projects/{project}/compare?from_version=1&to_version=2', headers=owner)
+    assert comparison.status_code == 200
+    assert comparison.json()['questions']['removed'][0]['id'] == 'question-payment'
+    assert comparison.json()['clarification_history_changed']
+    endpoint = f'/api/projects/{project}/reopen-decision'
+    payload = {'expected_version': 2, 'source_version': 1, 'question_id': 'question-payment'}
+    assert client.post(endpoint, headers={'X-Project-Owner': 'wrong'}, json=payload).status_code == 404
+    reopened = client.post(endpoint, headers=owner, json=payload)
+    assert reopened.status_code == 201, reopened.text
+    result = reopened.json()['snapshot']
+    assert result['editable_brief'] == current['editable_brief']
+    assert result['analysis']['requirements'] == current['analysis']['requirements']
+    assert result['analysis']['clarification_history'] == current['analysis']['clarification_history']
+    question = next(q for q in result['analysis']['clarification_questions'] if q['id'] == 'question-payment')
+    assert question['reachable_affected_components'] == 3 and question['priority'] == 9
+    assert any(q['id'] == 'question-cancellation' for q in result['analysis']['clarification_questions'])
+    assert result['question_labels']['question-payment'] == question['question']
+    versions = client.get(f'/api/projects/{project}/versions', headers=owner).json()
+    assert versions[1]['snapshot']['analysis'] == current['analysis']
+    assert client.post(endpoint, headers=owner, json=payload).status_code == 409
+    assert client.post(endpoint, headers=owner, json={**payload, 'expected_version': 3}).status_code == 409
+
+
+def test_reopen_handles_cycles_and_refuses_changed_node_ids():
+    from copy import deepcopy
+    from app.project_store.routes import Snapshot
+    from app.project_store.version_ops import VersionConflict, reopen_question
+    analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
+    graph = analysis['dependency_graph']
+    graph['edges'].append({'id': 'edge-cycle', 'source': 'component-confirmation', 'target': 'decision-payment', 'explanation': 'Historical cycle.'})
+    graph['edges'].append({'id': 'edge-duplicate', 'source': 'decision-payment', 'target': 'component-checkout', 'explanation': 'Duplicate potential relationship.'})
+    old = Snapshot.model_validate({'analysis': analysis, 'editable_brief': 'Draft'})
+    new = deepcopy(old.model_dump(mode='json'))
+    new['analysis']['clarification_questions'] = [q for q in new['analysis']['clarification_questions'] if q['id'] != 'question-payment']
+    new['analysis']['dependency_graph']['nodes'] = [n for n in new['analysis']['dependency_graph']['nodes'] if n['id'] != 'decision-payment']
+    new['analysis']['dependency_graph']['edges'] = [e for e in new['analysis']['dependency_graph']['edges'] if e['source'] != 'decision-payment' and e['target'] != 'decision-payment']
+    reopened = reopen_question(Snapshot.model_validate(new), old, 'question-payment')
+    question = next(q for q in reopened.analysis.clarification_questions if q.id == 'question-payment')
+    assert question.reachable_affected_components == 3
+    pairs = [(e.source, e.target) for e in reopened.analysis.dependency_graph.edges]
+    assert len(pairs) == len(set(pairs))
+    next(n for n in new['analysis']['dependency_graph']['nodes'] if n['id'] == 'component-checkout')['description'] = 'Changed since the historical version.'
+    with pytest.raises(VersionConflict, match='differs between versions'):
+        reopen_question(Snapshot.model_validate(new), old, 'question-payment')

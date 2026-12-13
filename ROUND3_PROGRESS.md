@@ -26,10 +26,11 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Added a migration and version-bound, expiring reviewer capabilities, storing only token hashes. Reviewers can approve confirmed requirements or request revisions; repeated identical actions are idempotent and stale versions reject new actions. Owners can revoke links and record an immutable baseline after all requirements are confirmed and approved with no open questions.
 - Added owner and reviewer interfaces. An isolated browser test created a demo link, approved a confirmed requirement, requested a revision for an unclear requirement, verified the recorded actions, and revoked the link. One disposable local test link was displayed during testing and was immediately revoked; no API key was involved.
 - Verification: 52 backend tests passed, including concurrent duplicate actions, expiry, revocation, stale approvals and baseline guards; frontend TypeScript and production build passed. Only SQLite was tested.
-- Remaining: decision reopening, meaningful version comparisons, baseline inspection, stronger review security/concurrency testing, and PostgreSQL verification. The full ScopeLock milestone is not complete. See `docs/SCOPELOCK_API.md`.
+- Added owner-visible baseline metadata, version comparisons including evidence and graph changes, and historical decision reopening as a new optimistic version. Reopening preserves existing requirements, evidence and edited brief, restores recorded historical paths, recalculates priorities, and warns that related scope still needs manual review. A browser test verified comparison; backend tests cover reopening, duplicate/cyclic paths, immutable prior versions and ID conflicts.
+- Remaining: browser verification of a complete reopened-decision workflow, stronger review security/concurrency testing, and PostgreSQL verification. The full ScopeLock milestone is not yet verified. See `docs/SCOPELOCK_API.md`.
 
 ## Open risks
 
 - Real AI provider availability and quotas require continued verification.
 - Production PostgreSQL behavior and review-link security require explicit tests before deployment.
-- The existing contract cannot directly reopen a removed question; preserve compatibility while adding a project-version workflow.
+- Reopening relies on a historical snapshot that contains the question. Related requirement classification is not inferred and requires manual review.

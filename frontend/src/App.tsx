@@ -1,12 +1,13 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Activity, ArrowDownRight, ArrowRight, Check, ChevronRight, CircleAlert, ClipboardList, FileText, GitBranch, LayoutDashboard, LoaderCircle, PanelLeft, Plus, ScanLine, ShieldCheck, Sparkles, Waypoints, X } from 'lucide-react'
 import { api, demoAnalysis } from './services/api'
-import type { AnalysisResponse, ProjectVersion } from './types/api'
+import type { AnalysisResponse, ProjectVersion, VersionDiff } from './types/api'
 import { Dashboard } from './Dashboard'
 import { ImpactGraph } from './ImpactGraph'
 import { ProjectBrief, generatedBrief } from './ProjectBrief'
 import { ClarifyLoop } from './ClarifyLoop'
 import { ScopeLockOwner, ScopeLockReviewer } from './ScopeLock'
+import { VersionComparison } from './VersionComparison'
 
 type Section = 'Overview' | 'New Analysis' | 'Requirements' | 'ImpactGraph' | 'Project Brief' | 'ClarifyLoop' | 'ScopeLock'
 const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
@@ -65,6 +66,7 @@ function App() {
   const [selectedProject, setSelectedProject] = useState('')
   const [versions, setVersions] = useState<ProjectVersion[]>([])
   const [viewedVersion, setViewedVersion] = useState<ProjectVersion | null>(null)
+  const [versionDiff, setVersionDiff] = useState<VersionDiff | null>(null)
   const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels, request_draft: input }) : ''
   const hasUnsavedChanges = (!!result && currentSnapshot !== savedSnapshot) || (!result && !!input.trim())
 
@@ -117,7 +119,7 @@ function App() {
         }
         catch { setProjectMessage('Project saved, but this browser could not remember it for restoration.') }
       }
-      setVersions([]); setViewedVersion(null)
+      setVersions([]); setViewedVersion(null); setVersionDiff(null)
       setSavedSnapshot(JSON.stringify(snapshot))
     } catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not save project.') }
     finally { setProjectBusy(false) }
@@ -133,7 +135,7 @@ function App() {
       setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
       setQuestionLabels(version.snapshot.question_labels); setSaved({ id: selectedProject, version: version.number })
       setSavedSnapshot(JSON.stringify({ ...version.snapshot, request_draft: version.snapshot.request_draft ?? version.snapshot.analysis.original_request })); setWorkspaceVersion(v => v + 1)
-      setVersions([]); setViewedVersion(null); setSection('Overview')
+      setVersions([]); setViewedVersion(null); setVersionDiff(null); setSection('Overview')
       try { localStorage.setItem(LAST_PROJECT_KEY, selectedProject) } catch { /* Still usable until reload. */ }
       setProjectMessage(`Opened saved version ${version.number}.`)
     } catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not open the saved project.') }
@@ -142,8 +144,29 @@ function App() {
   async function showVersions() {
     if (!saved || projectBusy) return
     setProjectBusy(true); setProjectMessage('')
-    try { setVersions(await api.getProjectVersions(saved.id)); setViewedVersion(null) }
+    try { setVersions(await api.getProjectVersions(saved.id)); setViewedVersion(null); setVersionDiff(null) }
     catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not load project versions.') }
+    finally { setProjectBusy(false) }
+  }
+  async function compareVersion(version: ProjectVersion) {
+    if (!saved || projectBusy) return
+    setProjectBusy(true); setProjectMessage('')
+    try { setVersionDiff(await api.compareVersions(saved.id, version.number, saved.version)) }
+    catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not compare versions.') }
+    finally { setProjectBusy(false) }
+  }
+  async function reopenDecision(version: ProjectVersion, questionId: string) {
+    if (!saved || projectBusy || hasUnsavedChanges) return
+    if (!window.confirm('Reopen this historical decision as a new version? Requirements and the edited brief will be preserved for review.')) return
+    setProjectBusy(true); setProjectMessage('')
+    try {
+      const updated = await api.reopenDecision(saved.id, saved.version, version.number, questionId)
+      setResult(updated.snapshot.analysis); setInput(updated.snapshot.request_draft ?? updated.snapshot.analysis.original_request)
+      setDemo(updated.snapshot.is_demo); setBriefDraft(updated.snapshot.editable_brief); setQuestionLabels(updated.snapshot.question_labels)
+      setSaved({ id: saved.id, version: updated.number }); setSavedSnapshot(JSON.stringify({ ...updated.snapshot, request_draft: updated.snapshot.request_draft ?? updated.snapshot.analysis.original_request }))
+      setWorkspaceVersion(v => v + 1); setVersions([]); setViewedVersion(null); setVersionDiff(null); setSection('ClarifyLoop')
+      setProjectMessage(`Decision reopened in version ${updated.number}. Review any related requirements and brief manually.`)
+    } catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not reopen the decision.') }
     finally { setProjectBusy(false) }
   }
   function rememberQuestions(analysis: AnalysisResponse, replace = false) {
@@ -192,7 +215,7 @@ function App() {
       <header className="topbar"><div className="breadcrumb"><button className="mobile-menu icon-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><PanelLeft size={21} /></button><span>Workspace</span><ChevronRight size={14} /><strong>{section}</strong></div><div className="top-actions"><span className="status-dot" /> <span className="workspace-status">Your workspace</span><span className="top-avatar">HR</span></div></header>
       <div className="content">
         <div className="overview-detail project-toolbar"><div><strong>{result ? saved ? `Project · version ${saved.version}${hasUnsavedChanges ? ' · Unsaved changes' : ' · Saved'}` : 'Unsaved project' : 'Saved projects'}</strong><p>Projects are available in this browser. Save changes before switching or refreshing.</p>{projectMessage && <p role="status">{projectMessage}</p>}</div><div className="request-actions project-controls">{projectIds.length > 0 && <><label htmlFor="saved-projects">Open saved project</label><select id="saved-projects" value={selectedProject} disabled={projectBusy} onChange={e => setSelectedProject(e.target.value)}><option value="">Choose a project</option>{projectIds.map((id, index) => <option key={id} value={id}>Project {index + 1} · {id.slice(0, 8)}</option>)}</select><Button className="secondary" disabled={projectBusy || !selectedProject} onClick={openProject}>Open</Button></>}{saved && <Button className="secondary" disabled={projectBusy} onClick={showVersions}>Version history</Button>}{result && <Button className="secondary" disabled={projectBusy} onClick={saveWorkspace}>{projectBusy ? 'Working…' : 'Save project'}</Button>}</div></div>
-        {versions.length > 0 && <section className="card dashboard-section" aria-label="Project version history"><h2>Version history</h2><p>Snapshots are read-only. Viewing an earlier version does not change the current workspace.</p><div className="request-actions">{versions.map(v => <Button key={v.id} className="secondary" onClick={() => setViewedVersion(v)}>Version {v.number} · {new Date(v.created_at).toLocaleString()}</Button>)}<Button className="secondary" onClick={() => { setVersions([]); setViewedVersion(null) }}>Close history</Button></div>{viewedVersion && <div><h3>Version {viewedVersion.number}: {viewedVersion.snapshot.analysis.project_title}</h3><p>{viewedVersion.snapshot.is_demo ? 'Demo data · ' : ''}{viewedVersion.snapshot.analysis.requirements.length} requirements · {viewedVersion.snapshot.analysis.clarification_questions.length} open questions</p><label htmlFor="version-brief">Saved brief (read-only)</label><textarea id="version-brief" readOnly value={viewedVersion.snapshot.editable_brief} /></div>}</section>}
+        {versions.length > 0 && <section className="card dashboard-section" aria-label="Project version history"><h2>Version history</h2><p>Snapshots are read-only. Viewing an earlier version does not change the current workspace.</p><div className="request-actions">{versions.map(v => <Button key={v.id} className="secondary" onClick={() => { setViewedVersion(v); setVersionDiff(null) }}>Version {v.number} · {new Date(v.created_at).toLocaleString()}</Button>)}<Button className="secondary" onClick={() => { setVersions([]); setViewedVersion(null); setVersionDiff(null) }}>Close history</Button></div>{viewedVersion && <div><h3>Version {viewedVersion.number}: {viewedVersion.snapshot.analysis.project_title}</h3><p>{viewedVersion.snapshot.is_demo ? 'Demo data · ' : ''}{viewedVersion.snapshot.analysis.requirements.length} requirements · {viewedVersion.snapshot.analysis.clarification_questions.length} open questions</p><label htmlFor="version-brief">Saved brief (read-only)</label><textarea id="version-brief" readOnly value={viewedVersion.snapshot.editable_brief} /><Button className="secondary" disabled={projectBusy} onClick={() => void compareVersion(viewedVersion)}>Compare with current version</Button>{versionDiff && <VersionComparison diff={versionDiff} />}{saved && viewedVersion.number !== saved.version && viewedVersion.snapshot.analysis.clarification_questions.length > 0 && <section><h3>Reopen a historical decision</h3><p>Reopening creates a version and preserves the current requirements, evidence and edited brief. Review them manually afterward.</p>{hasUnsavedChanges && <p>Save your changes before reopening a decision.</p>}{viewedVersion.snapshot.analysis.clarification_questions.map(q => <div key={q.id}><p>{q.question}</p><Button className="secondary" disabled={projectBusy || hasUnsavedChanges || !!result?.clarification_questions.some(current => current.id === q.id || current.decision_node_id === q.decision_node_id)} onClick={() => void reopenDecision(viewedVersion, q.id)}>Reopen decision</Button></div>)}</section>}</div>}</section>}
         <div inert={projectBusy || undefined}>
         {(section === 'Overview' || section === 'New Analysis') ? <>
           <div className="page-heading"><div><div className="eyebrow"><span /> YOUR PROJECT WORKSPACE</div><h1>Clarity starts here<span>.</span></h1><p>Turn a project request into a clearer path forward.</p></div><Badge tone="teal"><Activity size={13} /> WORKSPACE READY</Badge></div>

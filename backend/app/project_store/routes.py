@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime
 from typing import Annotated
-from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from pydantic import Field
 from sqlalchemy import select, update
 from app.project_store.database import create_schema, session_factory
@@ -27,6 +27,12 @@ class Snapshot(StrictModel):
 class SaveVersion(StrictModel):
     expected_version: int = Field(ge=1)
     snapshot: Snapshot
+
+
+class ReopenDecision(StrictModel):
+    expected_version: int = Field(ge=1)
+    source_version: int = Field(ge=1)
+    question_id: str = Field(min_length=1, max_length=128)
 
 
 class VersionResponse(StrictModel):
@@ -87,6 +93,48 @@ def list_project_versions(project_id: str, request: Request, response: Response,
         versions = session.scalars(select(ProjectVersion).where(ProjectVersion.project_id == project_id).order_by(ProjectVersion.number)).all()
         response.headers['Cache-Control'] = 'no-store'
         return [_response(version) for version in versions]
+
+
+@router.get('/{project_id}/compare')
+def compare_versions(project_id: str, request: Request, response: Response, from_version: int = Query(ge=1), to_version: int = Query(ge=1), owner: OwnerHeader = None):
+    from app.project_store.version_ops import compare_snapshots
+    create_schema()
+    with session_factory()() as session:
+        _owned(session, project_id, owner or request.cookies.get('scopepilot_owner'))
+        versions = session.scalars(select(ProjectVersion).where(ProjectVersion.project_id == project_id, ProjectVersion.number.in_([from_version, to_version]))).all()
+        by_number = {v.number: v for v in versions}
+        if from_version not in by_number or to_version not in by_number:
+            raise HTTPException(status_code=404, detail='Project version not found.')
+        result = compare_snapshots(Snapshot.model_validate(by_number[from_version].snapshot), Snapshot.model_validate(by_number[to_version].snapshot))
+    response.headers['Cache-Control'] = 'no-store'
+    return result
+
+
+@router.post('/{project_id}/reopen-decision', response_model=VersionResponse, status_code=201)
+def reopen_decision(project_id: str, payload: ReopenDecision, request: Request, response: Response, owner: OwnerHeader = None):
+    from app.project_store.version_ops import VersionConflict, reopen_question
+    if not owner and request.headers.get('origin') not in get_settings().get_cors_origins():
+        raise HTTPException(status_code=403, detail='Origin not permitted.')
+    create_schema()
+    with session_factory().begin() as session:
+        project = _owned(session, project_id, owner or request.cookies.get('scopepilot_owner'))
+        if project.current_version != payload.expected_version:
+            raise HTTPException(status_code=409, detail='Project has changed; reload before reopening a decision.')
+        versions = session.scalars(select(ProjectVersion).where(ProjectVersion.project_id == project_id, ProjectVersion.number.in_([payload.source_version, payload.expected_version]))).all()
+        by_number = {v.number: v for v in versions}
+        if payload.source_version not in by_number or payload.expected_version not in by_number:
+            raise HTTPException(status_code=404, detail='Project version not found.')
+        try:
+            snapshot = reopen_question(Snapshot.model_validate(by_number[payload.expected_version].snapshot), Snapshot.model_validate(by_number[payload.source_version].snapshot), payload.question_id)
+        except VersionConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        changed = session.execute(update(Project).where(Project.id == project_id, Project.current_version == payload.expected_version).values(current_version=payload.expected_version + 1))
+        if changed.rowcount != 1:
+            raise HTTPException(status_code=409, detail='Project has changed; reload before reopening a decision.')
+        version = ProjectVersion(id=str(uuid.uuid4()), project_id=project_id, number=payload.expected_version + 1, snapshot=snapshot.model_dump(mode='json'))
+        session.add(version); session.flush()
+        response.headers['Cache-Control'] = 'no-store'
+        return _response(version)
 
 
 @router.post('/{project_id}/versions', response_model=VersionResponse, status_code=201)
