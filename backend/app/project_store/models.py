@@ -62,3 +62,14 @@ class ApprovedBaseline(Base):
     version_id: Mapped[str] = mapped_column(ForeignKey('project_versions.id'), nullable=False)
     review_link_id: Mapped[str] = mapped_column(ForeignKey('review_links.id'), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class Scenario(Base):
+    __tablename__ = 'scenarios'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey('projects.id'), nullable=False, index=True)
+    base_version_id: Mapped[str] = mapped_column(ForeignKey('project_versions.id'), nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    assumptions: Mapped[list] = mapped_column(JSON, nullable=False)
+    graph: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

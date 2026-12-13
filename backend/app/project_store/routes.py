@@ -10,6 +10,7 @@ from app.project_store.models import Project, ProjectVersion
 from app.project_store.security import capability_digest, new_capability, verify_capability
 from app.schemas.api import AnalysisResponse, StrictModel
 from app.schemas.readiness import AcceptanceCriterion, validate_criteria
+from app.schemas.scenario import AppliedScenario
 from app.schemas.validation import validate_analysis_semantics
 from app.config import get_settings
 
@@ -24,6 +25,7 @@ class Snapshot(StrictModel):
     question_labels: dict[str, str] = Field(default_factory=dict)
     request_draft: str | None = Field(default=None, max_length=200000)
     acceptance_criteria: list[AcceptanceCriterion] = Field(default_factory=list, max_length=1000)
+    applied_scenario: AppliedScenario | None = None
 
 
 class SaveVersion(StrictModel):

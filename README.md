@@ -10,6 +10,7 @@
 - Requirements dashboard, editable project brief, checklist and Markdown export. Demo mode is labelled and uses `docs/sample-response.json`.
 - **ScopeLock (in progress):** share a saved version through an expiring review link, record requirement-level actions, and create an approved baseline when all requirements are confirmed and reviewed. See `docs/SCOPELOCK_API.md` for current limits.
 - **ScopeGate:** deterministic, explainable readiness dimensions and requirement-linked acceptance criteria. See `docs/SCOPEGATE.md` for the formula and limitations.
+- **ScopeTwin:** isolated, user-authored graph scenarios with potential impact comparisons and explicit application as a new version. See `docs/SCOPETWIN.md`.
 
 ## Architecture and stack
 

@@ -26,7 +26,9 @@ export interface AnalysisResponse {
 export interface AcceptanceCriterion { id: string; requirement_id: string; description: string; origin: 'owner_suggested' | 'client_confirmed'; evidence: Evidence | null }
 export interface ReadinessDimension { key: string; label: string; score: number; weight: number; explanation: string }
 export interface ReadinessResult { score: number; dimensions: ReadinessDimension[]; blockers: string[]; recommendations: string[]; high_impact_decisions: { id: string; question: string; priority: number; affected_components: number }[]; unlinked_criterion_ids: string[] }
-export interface ProjectSnapshot { analysis: AnalysisResponse; editable_brief: string; is_demo: boolean; question_labels: Record<string, string>; request_draft: string | null; acceptance_criteria: AcceptanceCriterion[] }
+export interface ScenarioAssumption { decision_id: string; description: string }
+export interface AppliedScenario { name: string; base_version: number; assumptions: ScenarioAssumption[] }
+export interface ProjectSnapshot { analysis: AnalysisResponse; editable_brief: string; is_demo: boolean; question_labels: Record<string, string>; request_draft: string | null; acceptance_criteria: AcceptanceCriterion[]; applied_scenario: AppliedScenario | null }
 export interface ProjectVersion { id: string; project_id: string; number: number; created_at: string; snapshot: ProjectSnapshot }
 export interface CreatedProject { version: ProjectVersion }
 export interface ReviewAction { id: string; requirement_id: string; action: 'approve' | 'request_revision'; comment: string; created_at: string }
@@ -36,3 +38,6 @@ export interface ApprovedBaseline { id: string; version_id: string; version_numb
 export type VersionItem = Record<string, unknown> & { id: string }
 export interface VersionChanges { added: VersionItem[]; removed: VersionItem[]; modified: { before: VersionItem; after: VersionItem }[] }
 export interface VersionDiff { requirements: VersionChanges; questions: VersionChanges; nodes: VersionChanges; edges: VersionChanges; deliverables: VersionChanges; acceptance_criteria: VersionChanges; objective_changed: boolean; brief_changed: boolean; clarification_history_changed: boolean }
+export interface ScenarioReport { changes: { components: VersionChanges; relationships: VersionChanges }; impacts: { decision_id: string; assumption: string; base: { direct: GraphNode[]; indirect: GraphNode[] }; scenario: { direct: GraphNode[]; indirect: GraphNode[] } }[]; dependency_readiness_before: number; dependency_readiness_after: number; dependency_readiness_delta: number }
+export interface Scenario { id: string; name: string; base_version: number; created_at: string; assumptions: ScenarioAssumption[]; graph: DependencyGraph; report: ScenarioReport }
+export interface ScenarioComparison { left: Scenario; right: Scenario; changes: { components: VersionChanges; relationships: VersionChanges } }

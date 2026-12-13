@@ -12,6 +12,7 @@ from app.api.routes import router
 from app.api.readiness import router as readiness_router
 from app.project_store.routes import router as project_router
 from app.project_store.reviews import router as review_router
+from app.project_store.scenarios import router as scenario_router
 from app.config import get_settings
 from app.schemas.api import ErrorDetail, ErrorResponse
 from app.schemas.validation import SemanticValidationError
@@ -93,6 +94,7 @@ def create_app() -> FastAPI:
     app.include_router(readiness_router)
     app.include_router(project_router)
     app.include_router(review_router)
+    app.include_router(scenario_router)
     return app
 
 

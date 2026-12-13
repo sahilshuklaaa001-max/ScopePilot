@@ -191,3 +191,78 @@ def test_reopen_handles_cycles_and_refuses_changed_node_ids():
     next(n for n in new['analysis']['dependency_graph']['nodes'] if n['id'] == 'component-checkout')['description'] = 'Changed since the historical version.'
     with pytest.raises(VersionConflict, match='differs between versions'):
         reopen_question(Snapshot.model_validate(new), old, 'question-payment')
+
+
+def test_scenarios_are_isolated_comparable_and_applied_as_new_version(client):
+    from copy import deepcopy
+    analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
+    snapshot = {'analysis': analysis, 'editable_brief': 'Human edited brief', 'is_demo': True}
+    project = client.post('/api/projects', json=snapshot).json()['version']['project_id']
+    owner = {'X-Project-Owner': client.cookies.get('scopepilot_owner')}
+    endpoint = f'/api/projects/{project}/scenarios'
+    graph = deepcopy(analysis['dependency_graph'])
+    graph['nodes'].append({'id': 'component-invoice', 'type': 'component', 'label': 'Invoice', 'description': 'Potential invoice flow.'})
+    graph['nodes'].append({'id': 'component-isolated', 'type': 'component', 'label': 'Unconnected', 'description': 'No recorded relationship.'})
+    next(n for n in graph['nodes'] if n['id'] == 'component-checkout')['description'] = 'A revised hypothetical checkout.'
+    graph['edges'].append({'id': 'edge-invoice', 'source': 'component-checkout', 'target': 'component-invoice', 'explanation': 'Checkout could produce an invoice.'})
+    graph['edges'].append({'id': 'edge-cycle', 'source': 'component-invoice', 'target': 'decision-payment', 'explanation': 'Invoice choice could affect payment.'})
+    payload = {'base_version': 1, 'name': 'Invoices', 'assumptions': [{'decision_id': 'decision-payment', 'description': 'Suppose invoices are required.'}], 'graph': graph}
+    assert client.post(endpoint, headers={'X-Project-Owner': 'wrong'}, json=payload).status_code == 404
+    one = client.post(endpoint, headers=owner, json=payload)
+    assert one.status_code == 201, one.text
+    scenario = one.json()
+    assert {n['id'] for n in scenario['report']['changes']['components']['added']} == {'component-invoice', 'component-isolated'}
+    assert scenario['report']['changes']['components']['modified'][0]['after']['id'] == 'component-checkout'
+    impacts = scenario['report']['impacts'][0]['scenario']
+    assert 'component-invoice' in [n['id'] for n in impacts['indirect']]
+    assert len({n['id'] for n in impacts['direct'] + impacts['indirect']}) == 4
+    other = deepcopy(payload)
+    other['name'] = 'No refund model'
+    other['graph'] = deepcopy(analysis['dependency_graph'])
+    other['graph']['nodes'] = [n for n in other['graph']['nodes'] if n['id'] != 'component-refund']
+    other['graph']['edges'] = [e for e in other['graph']['edges'] if e['target'] != 'component-refund']
+    two = client.post(endpoint, headers=owner, json=other).json()
+    compare = client.get(f"{endpoint}/{scenario['id']}/compare/{two['id']}", headers=owner)
+    assert compare.status_code == 200
+    assert {n['id'] for n in compare.json()['changes']['components']['removed']} == {'component-invoice', 'component-refund', 'component-isolated'}
+    assert client.get(f'/api/projects/{project}', headers=owner).json()['snapshot']['analysis'] == analysis
+    applied = client.post(f"{endpoint}/{scenario['id']}/apply", headers=owner, json={'expected_version': 1})
+    assert applied.status_code == 201, applied.text
+    result = applied.json()['snapshot']
+    assert result['analysis']['requirements'] == analysis['requirements']
+    assert result['analysis']['original_request'] == analysis['original_request']
+    assert result['editable_brief'] == 'Human edited brief'
+    assert result['applied_scenario']['assumptions'][0]['description'] == 'Suppose invoices are required.'
+    assert next(q for q in result['analysis']['clarification_questions'] if q['id'] == 'question-payment')['priority'] == 10
+    assert client.post(f"{endpoint}/{two['id']}/apply", headers=owner, json={'expected_version': 1}).status_code == 409
+    versions = client.get(f'/api/projects/{project}/versions', headers=owner).json()
+    assert versions[0]['snapshot']['analysis'] == analysis
+
+
+def test_scenario_rejects_invalid_graphs_and_duplicate_relationships(client):
+    from copy import deepcopy
+    analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
+    project = client.post('/api/projects', json={'analysis': analysis, 'editable_brief': 'Draft'}).json()['version']['project_id']
+    owner = {'X-Project-Owner': client.cookies.get('scopepilot_owner')}
+    endpoint = f'/api/projects/{project}/scenarios'
+    payload = {'base_version': 1, 'name': 'Test', 'assumptions': [{'decision_id': 'decision-payment', 'description': 'An assumption.'}], 'graph': deepcopy(analysis['dependency_graph'])}
+    broken = deepcopy(payload)
+    broken['graph']['edges'][0]['target'] = 'unknown'
+    assert client.post(endpoint, headers=owner, json=broken).status_code == 422
+    duplicate = deepcopy(payload)
+    duplicate['graph']['edges'].append({**duplicate['graph']['edges'][0], 'id': 'duplicate'})
+    assert client.post(endpoint, headers=owner, json=duplicate).status_code == 422
+
+
+def test_concurrent_scenario_application_creates_only_one_version(client):
+    from copy import deepcopy
+    analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
+    project = client.post('/api/projects', json={'analysis': analysis, 'editable_brief': 'Draft'}).json()['version']['project_id']
+    owner = {'X-Project-Owner': client.cookies.get('scopepilot_owner')}
+    endpoint = f'/api/projects/{project}/scenarios'
+    payload = {'base_version': 1, 'name': 'Test', 'assumptions': [{'decision_id': 'decision-payment', 'description': 'An assumption.'}], 'graph': deepcopy(analysis['dependency_graph'])}
+    scenario = client.post(endpoint, headers=owner, json=payload).json()
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        codes = list(executor.map(lambda _: client.post(f"{endpoint}/{scenario['id']}/apply", headers=owner, json={'expected_version': 1}).status_code, range(2)))
+    assert sorted(codes) == [201, 409]
+    assert len(client.get(f'/api/projects/{project}/versions', headers=owner).json()) == 2

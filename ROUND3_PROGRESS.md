@@ -36,6 +36,13 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Tests cover fixed scoring, empty projects, recalculation, forged evidence and orphaned criteria. The complete backend suite passed 57 tests; frontend type checking and the production build passed. Browser testing displayed the demo score, added a suggested criterion, saved it and restored it after refresh. See `docs/SCOPEGATE.md` for weights and limits.
 - Remaining: broader end-to-end and PostgreSQL testing, plus the integrated judge workflow. ScopeLock's full reopening journey also remains to be browser-tested.
 
+## Milestone 4 — ScopeTwin in progress
+
+- Added independent, immutable scenarios based on saved project versions. Users explicitly edit potential components and directed relationships, document assumptions, compare modeled impacts and apply a scenario only as a new version. Application preserves evidence, classifications, clarification history and edited briefs, and keeps assumptions visibly hypothetical.
+- The service checks owner access, graph references and duplicate edges, handles cycles and disconnected components, reports direct and indirect reachable components, compares alternatives and recalculates existing priority and ScopeGate dependency scores.
+- The full backend suite passed 60 tests, including scenario isolation, cycles, duplicate edges, invalid references, comparison, authorization, stale and concurrent application. Frontend type checking and the build passed. Browser testing created a demo scenario with a potential invoice component and relationship, saved and applied it, verified ImpactGraph priority recalculation, and confirmed that the edited brief and checklist remained intact.
+- Remaining: broader scenario comparison and responsive browser tests, PostgreSQL concurrency, integrated judge workflow, and final reliability work. The frontend build currently reports a bundle-size warning.
+
 ## Open risks
 
 - Real AI provider availability and quotas require continued verification.
