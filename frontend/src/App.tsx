@@ -1,7 +1,7 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Activity, ArrowDownRight, ArrowRight, Check, ChevronRight, CircleAlert, ClipboardList, FileText, GitBranch, LayoutDashboard, LoaderCircle, PanelLeft, Plus, ScanLine, ShieldCheck, Sparkles, Waypoints, X } from 'lucide-react'
 import { api, demoAnalysis } from './services/api'
-import type { AnalysisResponse } from './types/api'
+import type { AnalysisResponse, ProjectVersion } from './types/api'
 import { Dashboard } from './Dashboard'
 import { ImpactGraph } from './ImpactGraph'
 import { ProjectBrief, generatedBrief } from './ProjectBrief'
@@ -33,6 +33,17 @@ function Logo() {
   return <div className="brand"><span className="brand-icon"><Waypoints size={22} strokeWidth={2.3} /></span><div><strong>ScopePilot<span className="brand-dot">.</span></strong><small>CLARITY BEFORE COMMITMENT</small></div></div>
 }
 
+const PROJECT_IDS_KEY = 'scopepilot.project-ids'
+const LAST_PROJECT_KEY = 'scopepilot.last-project-id'
+function readProjectIds(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(PROJECT_IDS_KEY) || '[]')
+    const ids = Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string' && /^[\da-f-]{36}$/i.test(id)) : []
+    const last = localStorage.getItem(LAST_PROJECT_KEY)
+    return [...new Set(last && /^[\da-f-]{36}$/i.test(last) ? [...ids, last] : ids)]
+  } catch { return [] }
+}
+
 function App() {
   const [section, setSection] = useState<Section>('Overview')
   const [input, setInput] = useState('')
@@ -48,8 +59,12 @@ function App() {
   const [projectBusy, setProjectBusy] = useState(true)
   const [projectMessage, setProjectMessage] = useState('')
   const [savedSnapshot, setSavedSnapshot] = useState('')
+  const [projectIds, setProjectIds] = useState<string[]>(readProjectIds)
+  const [selectedProject, setSelectedProject] = useState('')
+  const [versions, setVersions] = useState<ProjectVersion[]>([])
+  const [viewedVersion, setViewedVersion] = useState<ProjectVersion | null>(null)
   const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels }) : ''
-  const hasUnsavedChanges = !!result && currentSnapshot !== savedSnapshot
+  const hasUnsavedChanges = (!!result && currentSnapshot !== savedSnapshot) || (!!input.trim() && (!result || input !== result.original_request))
 
   useEffect(() => {
     if (!hasUnsavedChanges) return
@@ -62,7 +77,7 @@ function App() {
     let active = true
     async function restore() {
       try {
-        const id = localStorage.getItem('scopepilot.last-project-id')
+        const id = localStorage.getItem(LAST_PROJECT_KEY)
         if (!id) return
         setProjectBusy(true)
         const version = await api.getProject(id)
@@ -71,6 +86,7 @@ function App() {
         setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
         setQuestionLabels(version.snapshot.question_labels)
         setSaved({ id, version: version.number }); setWorkspaceVersion(v => v + 1)
+        setSelectedProject(id)
         setSavedSnapshot(JSON.stringify(version.snapshot))
         setProjectMessage(`Restored saved version ${version.number}.`)
       } catch { if (active) setProjectMessage('Could not restore the saved project. Check the connection and reload to retry.') }
@@ -92,11 +108,40 @@ function App() {
         const created = await api.createProject(snapshot)
         const id = created.version.project_id
         setSaved({ id, version: created.version.number })
-        try { localStorage.setItem('scopepilot.last-project-id', id); setProjectMessage('Project saved in this browser.') }
+        try {
+          const ids = [...new Set([...readProjectIds(), id])]
+          localStorage.setItem(PROJECT_IDS_KEY, JSON.stringify(ids)); localStorage.setItem(LAST_PROJECT_KEY, id)
+          setProjectIds(ids); setSelectedProject(id); setProjectMessage('Project saved in this browser.')
+        }
         catch { setProjectMessage('Project saved, but this browser could not remember it for restoration.') }
       }
+      setVersions([]); setViewedVersion(null)
       setSavedSnapshot(JSON.stringify(snapshot))
     } catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not save project.') }
+    finally { setProjectBusy(false) }
+  }
+
+  async function openProject() {
+    if (!selectedProject || projectBusy || loading) return
+    if (hasUnsavedChanges && !window.confirm('Open another project? Unsaved changes in this workspace will be lost.')) return
+    setProjectBusy(true); setProjectMessage('')
+    try {
+      const version = await api.getProject(selectedProject)
+      setResult(version.snapshot.analysis); setInput(version.snapshot.analysis.original_request)
+      setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
+      setQuestionLabels(version.snapshot.question_labels); setSaved({ id: selectedProject, version: version.number })
+      setSavedSnapshot(JSON.stringify(version.snapshot)); setWorkspaceVersion(v => v + 1)
+      setVersions([]); setViewedVersion(null); setSection('Overview')
+      try { localStorage.setItem(LAST_PROJECT_KEY, selectedProject) } catch { /* Still usable until reload. */ }
+      setProjectMessage(`Opened saved version ${version.number}.`)
+    } catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not open the saved project.') }
+    finally { setProjectBusy(false) }
+  }
+  async function showVersions() {
+    if (!saved || projectBusy) return
+    setProjectBusy(true); setProjectMessage('')
+    try { setVersions(await api.getProjectVersions(saved.id)); setViewedVersion(null) }
+    catch (cause) { setProjectMessage(cause instanceof Error ? cause.message : 'Could not load project versions.') }
     finally { setProjectBusy(false) }
   }
   function rememberQuestions(analysis: AnalysisResponse, replace = false) {
@@ -107,7 +152,7 @@ function App() {
     if (next === 'New Analysis') {
       if (loading || projectBusy) return
       if ((input.trim() || result) && !window.confirm('Start a new analysis? Your current request and analysis will be cleared.')) return
-      setInput(''); setResult(null); setDemo(false); setError(''); setQuestionLabels({}); setSaved(null); setBriefDraft(undefined)
+      setInput(''); setResult(null); setDemo(false); setError(''); setQuestionLabels({}); setSaved(null); setBriefDraft(undefined); setVersions([]); setViewedVersion(null)
     }
     setSection(next); setMenuOpen(false)
   }
@@ -144,8 +189,9 @@ function App() {
     <main className="main">
       <header className="topbar"><div className="breadcrumb"><button className="mobile-menu icon-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><PanelLeft size={21} /></button><span>Workspace</span><ChevronRight size={14} /><strong>{section}</strong></div><div className="top-actions"><span className="status-dot" /> <span className="workspace-status">Your workspace</span><span className="top-avatar">HR</span></div></header>
       <div className="content">
-        {result && <div className="overview-detail"><div><strong>{saved ? `Project · version ${saved.version}${hasUnsavedChanges ? ' · Unsaved changes' : ' · Saved'}` : 'Unsaved project'}</strong><p>Save to restore this version in this browser after refresh.</p>{projectMessage && <p role="status">{projectMessage}</p>}</div><Button className="secondary" disabled={projectBusy} onClick={saveWorkspace}>{projectBusy ? 'Saving…' : 'Save project'}</Button></div>}
-        {!result && projectMessage && <p role="status" className="analysis-notice">{projectMessage}</p>}
+        <div className="overview-detail project-toolbar"><div><strong>{result ? saved ? `Project · version ${saved.version}${hasUnsavedChanges ? ' · Unsaved changes' : ' · Saved'}` : 'Unsaved project' : 'Saved projects'}</strong><p>Projects are available in this browser. Save changes before switching or refreshing.</p>{projectMessage && <p role="status">{projectMessage}</p>}</div><div className="request-actions project-controls">{projectIds.length > 0 && <><label htmlFor="saved-projects">Open saved project</label><select id="saved-projects" value={selectedProject} disabled={projectBusy} onChange={e => setSelectedProject(e.target.value)}><option value="">Choose a project</option>{projectIds.map((id, index) => <option key={id} value={id}>Project {index + 1} · {id.slice(0, 8)}</option>)}</select><Button className="secondary" disabled={projectBusy || !selectedProject} onClick={openProject}>Open</Button></>}{saved && <Button className="secondary" disabled={projectBusy} onClick={showVersions}>Version history</Button>}{result && <Button className="secondary" disabled={projectBusy} onClick={saveWorkspace}>{projectBusy ? 'Working…' : 'Save project'}</Button>}</div></div>
+        {versions.length > 0 && <section className="card dashboard-section" aria-label="Project version history"><h2>Version history</h2><p>Snapshots are read-only. Viewing an earlier version does not change the current workspace.</p><div className="request-actions">{versions.map(v => <Button key={v.id} className="secondary" onClick={() => setViewedVersion(v)}>Version {v.number} · {new Date(v.created_at).toLocaleString()}</Button>)}<Button className="secondary" onClick={() => { setVersions([]); setViewedVersion(null) }}>Close history</Button></div>{viewedVersion && <div><h3>Version {viewedVersion.number}: {viewedVersion.snapshot.analysis.project_title}</h3><p>{viewedVersion.snapshot.is_demo ? 'Demo data · ' : ''}{viewedVersion.snapshot.analysis.requirements.length} requirements · {viewedVersion.snapshot.analysis.clarification_questions.length} open questions</p><label htmlFor="version-brief">Saved brief (read-only)</label><textarea id="version-brief" readOnly value={viewedVersion.snapshot.editable_brief} /></div>}</section>}
+        <div inert={projectBusy || undefined}>
         {(section === 'Overview' || section === 'New Analysis') ? <>
           <div className="page-heading"><div><div className="eyebrow"><span /> YOUR PROJECT WORKSPACE</div><h1>Clarity starts here<span>.</span></h1><p>Turn a project request into a clearer path forward.</p></div><Badge tone="teal"><Activity size={13} /> WORKSPACE READY</Badge></div>
           <div className="intro-grid">
@@ -180,6 +226,7 @@ function App() {
           <div className="bottom-line"><span>BUILT FOR MORE CONFIDENT PROJECTS</span><span>ScopePilot © 2026</span></div>
         </> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} onClarify={() => navigate('ClarifyLoop')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : section === 'ClarifyLoop' && result ? <ClarifyLoop data={result} demo={demo} questionLabels={questionLabels} onApply={next => { rememberQuestions(next); setResult(next) }} /> : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
         {result && <div hidden={section !== 'Project Brief'}><ProjectBrief key={workspaceVersion} data={result} demo={demo} initialBrief={briefDraft} onBriefChange={setBriefDraft} onChecklistChange={(id, completed) => setResult(current => current ? { ...current, deliverables_checklist: current.deliverables_checklist.map(d => d.id === id ? { ...d, completed } : d) } : current)} /></div>}
+        </div>
       </div>
     </main>
   </div>

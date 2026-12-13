@@ -25,5 +25,6 @@ export const api = {
   clarify: (body: ClarifyRequest) => request<AnalysisResponse>('/api/clarify', body),
   createProject: (body: ProjectSnapshot) => request<CreatedProject>('/api/projects', body),
   getProject: (id: string) => request<ProjectVersion>(`/api/projects/${encodeURIComponent(id)}`),
+  getProjectVersions: (id: string) => request<ProjectVersion[]>(`/api/projects/${encodeURIComponent(id)}/versions`),
   saveProject: (id: string, expected_version: number, snapshot: ProjectSnapshot) => request<ProjectVersion>(`/api/projects/${encodeURIComponent(id)}/versions`, { expected_version, snapshot }),
 }

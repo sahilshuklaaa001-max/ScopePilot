@@ -11,7 +11,7 @@
 
 ## Architecture and stack
 
-The React, TypeScript, Vite and Tailwind frontend uses React Flow and Lucide. It calls the Python FastAPI backend, which uses Pydantic, NetworkX and Gemini or OpenAI. There is no database; the client retains the current analysis for clarification. The contract and sample payload are in `docs/API_CONTRACT.md` and `docs/sample-response.json`.
+The React, TypeScript, Vite and Tailwind frontend uses React Flow and Lucide. It calls the Python FastAPI backend, which uses Pydantic, NetworkX, SQLAlchemy and Gemini or OpenAI. Projects use immutable, versioned snapshots with owner authorization; SQLite supports local development and PostgreSQL is intended for production. The existing analysis contract and sample payload are in `docs/API_CONTRACT.md` and `docs/sample-response.json`.
 
 ## Local setup
 
@@ -24,6 +24,7 @@ py -3 -m venv .venv
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 # Privately set GEMINI_API_KEY in backend/.env; never commit it.
+python -m alembic upgrade head
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -48,17 +49,19 @@ If `py -3` cannot find Python, use the installed Python executable directly. Ope
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Backend | Alternative provider credentials and model |
 | `AI_TIMEOUT_SECONDS` | Backend | Positive provider request timeout |
 | `CORS_ORIGINS` | Backend | Comma-separated exact frontend origins, without trailing slash |
+| `DATABASE_URL` | Backend | Local SQLite URL or private PostgreSQL connection URL |
+| `COOKIE_SECURE` | Backend | `false` for local HTTP only; `true` for HTTPS |
 | `VITE_API_BASE_URL` | Frontend build | Public backend origin, e.g. `https://your-api.onrender.com` |
 
 Vite embeds `VITE_` variables in public browser code. Never put API keys there. Real `.env` files are ignored; production keys belong only in the backend host's secret environment settings.
 
 ## Deployment
 
-The root `render.yaml` prepares a Docker web service and a static site. Connect a repository containing this branch to Render, create a Blueprint, and supply `GEMINI_API_KEY` and the exact deployed frontend origin as `CORS_ORIGINS` privately in Render. Set the static site's `VITE_API_BASE_URL` to the backend HTTPS origin, then build or redeploy the frontend. Verify `/health`, submit a synthetic live analysis, and test clarification before sharing the URL. The frontend build runs from the repository root because it imports `docs/sample-response.json`.
+The root `render.yaml` describes a Docker web service and a static site. Before deployment, provision a persistent PostgreSQL database and privately configure `DATABASE_URL`, `GEMINI_API_KEY`, and the exact frontend origin in `CORS_ORIGINS`; set the static site's `VITE_API_BASE_URL` to the backend HTTPS origin. The container runs migrations at startup. PostgreSQL behavior and cross-site cookie behavior have not yet been verified, so this branch is not deployment-ready. The frontend build runs from the repository root because it imports `docs/sample-response.json`.
 
 ## Known limitations
 
 - EvidenceGuard verifies quotations and uses conservative heuristics; quotation matches and conflict warnings do not prove semantic correctness. Review results before treating scope as agreed.
 - The stateless clarification contract accepts answers only for questions present in the previous analysis. Once a decision is resolved and its question removed, that old question ID cannot be revised directly; start a new analysis or retain the decision for review until a revision workflow is agreed.
-- Drafts and checklist state are held in browser memory and are lost on reload. Demo clarification records sample answers without live AI analysis.
+- Save a project explicitly to preserve its analysis, brief and checklist; unsaved edits are lost on reload. Project access currently depends on an HTTP-only owner cookie and an identifier remembered in the same browser. Clearing browser storage or cookies can make projects inaccessible. Demo clarification records sample answers without live AI analysis.
 - Provider output and model availability depend on account access, quota and service availability. `GET /health` does not verify AI connectivity.
