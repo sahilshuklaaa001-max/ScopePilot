@@ -30,6 +30,7 @@ def compare_snapshots(before: Snapshot, after: Snapshot) -> dict:
         'nodes': _items_diff(a['dependency_graph']['nodes'], b['dependency_graph']['nodes']),
         'edges': _items_diff(a['dependency_graph']['edges'], b['dependency_graph']['edges']),
         'deliverables': _items_diff(a['deliverables_checklist'], b['deliverables_checklist']),
+        'acceptance_criteria': _items_diff(left['acceptance_criteria'], right['acceptance_criteria']),
         'objective_changed': a['project_objective'] != b['project_objective'],
         'brief_changed': left['editable_brief'] != right['editable_brief'],
         'clarification_history_changed': a['clarification_history'] != b['clarification_history'],

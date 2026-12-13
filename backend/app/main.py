@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes import router
+from app.api.readiness import router as readiness_router
 from app.project_store.routes import router as project_router
 from app.project_store.reviews import router as review_router
 from app.config import get_settings
@@ -89,6 +90,7 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(router)
+    app.include_router(readiness_router)
     app.include_router(project_router)
     app.include_router(review_router)
     return app

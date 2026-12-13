@@ -23,7 +23,10 @@ export interface AnalysisResponse {
   clarification_history: Answer[]
 }
 
-export interface ProjectSnapshot { analysis: AnalysisResponse; editable_brief: string; is_demo: boolean; question_labels: Record<string, string>; request_draft: string | null }
+export interface AcceptanceCriterion { id: string; requirement_id: string; description: string; origin: 'owner_suggested' | 'client_confirmed'; evidence: Evidence | null }
+export interface ReadinessDimension { key: string; label: string; score: number; weight: number; explanation: string }
+export interface ReadinessResult { score: number; dimensions: ReadinessDimension[]; blockers: string[]; recommendations: string[]; high_impact_decisions: { id: string; question: string; priority: number; affected_components: number }[]; unlinked_criterion_ids: string[] }
+export interface ProjectSnapshot { analysis: AnalysisResponse; editable_brief: string; is_demo: boolean; question_labels: Record<string, string>; request_draft: string | null; acceptance_criteria: AcceptanceCriterion[] }
 export interface ProjectVersion { id: string; project_id: string; number: number; created_at: string; snapshot: ProjectSnapshot }
 export interface CreatedProject { version: ProjectVersion }
 export interface ReviewAction { id: string; requirement_id: string; action: 'approve' | 'request_revision'; comment: string; created_at: string }
@@ -32,4 +35,4 @@ export interface ReviewView { version: ProjectVersion; is_current: boolean; expi
 export interface ApprovedBaseline { id: string; version_id: string; version_number: number; review_link_id: string; created_at: string }
 export type VersionItem = Record<string, unknown> & { id: string }
 export interface VersionChanges { added: VersionItem[]; removed: VersionItem[]; modified: { before: VersionItem; after: VersionItem }[] }
-export interface VersionDiff { requirements: VersionChanges; questions: VersionChanges; nodes: VersionChanges; edges: VersionChanges; deliverables: VersionChanges; objective_changed: boolean; brief_changed: boolean; clarification_history_changed: boolean }
+export interface VersionDiff { requirements: VersionChanges; questions: VersionChanges; nodes: VersionChanges; edges: VersionChanges; deliverables: VersionChanges; acceptance_criteria: VersionChanges; objective_changed: boolean; brief_changed: boolean; clarification_history_changed: boolean }

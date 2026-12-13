@@ -1,19 +1,21 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Activity, ArrowDownRight, ArrowRight, Check, ChevronRight, CircleAlert, ClipboardList, FileText, GitBranch, LayoutDashboard, LoaderCircle, PanelLeft, Plus, ScanLine, ShieldCheck, Sparkles, Waypoints, X } from 'lucide-react'
 import { api, demoAnalysis } from './services/api'
-import type { AnalysisResponse, ProjectVersion, VersionDiff } from './types/api'
+import type { AcceptanceCriterion, AnalysisResponse, ProjectVersion, VersionDiff } from './types/api'
 import { Dashboard } from './Dashboard'
 import { ImpactGraph } from './ImpactGraph'
 import { ProjectBrief, generatedBrief } from './ProjectBrief'
 import { ClarifyLoop } from './ClarifyLoop'
 import { ScopeLockOwner, ScopeLockReviewer } from './ScopeLock'
 import { VersionComparison } from './VersionComparison'
+import { ScopeGate } from './ScopeGate'
 
-type Section = 'Overview' | 'New Analysis' | 'Requirements' | 'ImpactGraph' | 'Project Brief' | 'ClarifyLoop' | 'ScopeLock'
+type Section = 'Overview' | 'New Analysis' | 'Requirements' | 'ImpactGraph' | 'Project Brief' | 'ClarifyLoop' | 'ScopeLock' | 'ScopeGate'
 const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
   { label: 'Overview', icon: LayoutDashboard }, { label: 'New Analysis', icon: Plus },
   { label: 'Requirements', icon: ClipboardList }, { label: 'ImpactGraph', icon: GitBranch },
   { label: 'ClarifyLoop', icon: Activity },
+  { label: 'ScopeGate', icon: ShieldCheck },
   { label: 'Project Brief', icon: FileText },
   { label: 'ScopeLock', icon: ShieldCheck },
 ]
@@ -56,6 +58,7 @@ function App() {
   const [error, setError] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [questionLabels, setQuestionLabels] = useState<Record<string, string>>({})
+  const [criteria, setCriteria] = useState<AcceptanceCriterion[]>([])
   const [workspaceVersion, setWorkspaceVersion] = useState(0)
   const [briefDraft, setBriefDraft] = useState<string | undefined>()
   const [saved, setSaved] = useState<{ id: string; version: number } | null>(null)
@@ -67,7 +70,7 @@ function App() {
   const [versions, setVersions] = useState<ProjectVersion[]>([])
   const [viewedVersion, setViewedVersion] = useState<ProjectVersion | null>(null)
   const [versionDiff, setVersionDiff] = useState<VersionDiff | null>(null)
-  const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels, request_draft: input }) : ''
+  const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels, request_draft: input, acceptance_criteria: criteria }) : ''
   const hasUnsavedChanges = (!!result && currentSnapshot !== savedSnapshot) || (!result && !!input.trim())
 
   useEffect(() => {
@@ -89,6 +92,7 @@ function App() {
         setResult(version.snapshot.analysis); setInput(version.snapshot.request_draft ?? version.snapshot.analysis.original_request)
         setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
         setQuestionLabels(version.snapshot.question_labels)
+        setCriteria(version.snapshot.acceptance_criteria)
         setSaved({ id, version: version.number }); setWorkspaceVersion(v => v + 1)
         setSelectedProject(id)
         setSavedSnapshot(JSON.stringify({ ...version.snapshot, request_draft: version.snapshot.request_draft ?? version.snapshot.analysis.original_request }))
@@ -104,7 +108,7 @@ function App() {
     if (!result || projectBusy) return
     setProjectBusy(true); setProjectMessage('')
     try {
-      const snapshot = { analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels, request_draft: input }
+      const snapshot = { analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels, request_draft: input, acceptance_criteria: criteria }
       if (saved) {
         const version = await api.saveProject(saved.id, saved.version, snapshot)
         setSaved({ ...saved, version: version.number }); setProjectMessage(`Saved version ${version.number}.`)
@@ -134,6 +138,7 @@ function App() {
       setResult(version.snapshot.analysis); setInput(version.snapshot.request_draft ?? version.snapshot.analysis.original_request)
       setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
       setQuestionLabels(version.snapshot.question_labels); setSaved({ id: selectedProject, version: version.number })
+      setCriteria(version.snapshot.acceptance_criteria)
       setSavedSnapshot(JSON.stringify({ ...version.snapshot, request_draft: version.snapshot.request_draft ?? version.snapshot.analysis.original_request })); setWorkspaceVersion(v => v + 1)
       setVersions([]); setViewedVersion(null); setVersionDiff(null); setSection('Overview')
       try { localStorage.setItem(LAST_PROJECT_KEY, selectedProject) } catch { /* Still usable until reload. */ }
@@ -163,6 +168,7 @@ function App() {
       const updated = await api.reopenDecision(saved.id, saved.version, version.number, questionId)
       setResult(updated.snapshot.analysis); setInput(updated.snapshot.request_draft ?? updated.snapshot.analysis.original_request)
       setDemo(updated.snapshot.is_demo); setBriefDraft(updated.snapshot.editable_brief); setQuestionLabels(updated.snapshot.question_labels)
+      setCriteria(updated.snapshot.acceptance_criteria)
       setSaved({ id: saved.id, version: updated.number }); setSavedSnapshot(JSON.stringify({ ...updated.snapshot, request_draft: updated.snapshot.request_draft ?? updated.snapshot.analysis.original_request }))
       setWorkspaceVersion(v => v + 1); setVersions([]); setViewedVersion(null); setVersionDiff(null); setSection('ClarifyLoop')
       setProjectMessage(`Decision reopened in version ${updated.number}. Review any related requirements and brief manually.`)
@@ -177,7 +183,7 @@ function App() {
     if (next === 'New Analysis') {
       if (loading || projectBusy) return
       if ((input.trim() || result) && !window.confirm('Start a new analysis? Your current request and analysis will be cleared.')) return
-      setInput(''); setResult(null); setDemo(false); setError(''); setQuestionLabels({}); setSaved(null); setBriefDraft(undefined); setVersions([]); setViewedVersion(null)
+      setInput(''); setResult(null); setDemo(false); setError(''); setQuestionLabels({}); setCriteria([]); setSaved(null); setBriefDraft(undefined); setVersions([]); setViewedVersion(null)
     }
     setSection(next); setMenuOpen(false)
   }
@@ -185,7 +191,7 @@ function App() {
     if ((result || input.trim()) && !window.confirm('Load the example? Your current request and analysis will be replaced.')) return
     setInput(demoAnalysis.original_request)
     setResult(demoAnalysis)
-    setSaved(null); setBriefDraft(undefined)
+    setSaved(null); setBriefDraft(undefined); setCriteria([])
     setWorkspaceVersion(version => version + 1)
     rememberQuestions(demoAnalysis, true)
     setDemo(true)
@@ -195,7 +201,7 @@ function App() {
     if (!input.trim()) { setError('Add a project request to get started.'); return }
     if (result && !window.confirm('Run a new analysis? The current analysis and brief edits will be replaced if it succeeds.')) return
     setError(''); setLoading(true)
-    try { const next = await api.analyze({ original_request: input }); setResult(next); setSaved(null); setBriefDraft(undefined); setWorkspaceVersion(version => version + 1); rememberQuestions(next, true); setDemo(false) }
+    try { const next = await api.analyze({ original_request: input }); setResult(next); setSaved(null); setBriefDraft(undefined); setCriteria([]); setWorkspaceVersion(version => version + 1); rememberQuestions(next, true); setDemo(false) }
     catch (cause) { setError(cause instanceof TypeError ? 'Could not reach the analysis service. Check the backend connection and try again.' : cause instanceof Error ? cause.message : 'Analysis is unavailable. Please try again.') }
     finally { setLoading(false) }
   }
@@ -249,7 +255,7 @@ function App() {
           </div> : <Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>Your next project starts with a request.</strong><p>Analysis highlights will appear here once you’re ready to begin.</p></div><span>NOTHING HERE YET</span></Card>}
           {result && <div className="overview-detail"><div><strong>Unresolved decisions</strong><p>{result.clarification_questions.length ? result.clarification_questions.map(q => q.question).join(' · ') : 'No open questions identified.'}</p></div><Button className="secondary" onClick={() => navigate('Requirements')}>Review analysis <ArrowRight size={15} /></Button></div>}
           <div className="bottom-line"><span>BUILT FOR MORE CONFIDENT PROJECTS</span><span>ScopePilot © 2026</span></div>
-        </> : section === 'ScopeLock' ? <ScopeLockOwner project={saved} dirty={hasUnsavedChanges} /> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} onClarify={() => navigate('ClarifyLoop')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : section === 'ClarifyLoop' && result ? <ClarifyLoop data={result} demo={demo} questionLabels={questionLabels} onApply={next => { rememberQuestions(next); setResult(next) }} /> : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
+        </> : section === 'ScopeLock' ? <ScopeLockOwner project={saved} dirty={hasUnsavedChanges} /> : section === 'ScopeGate' && result ? <ScopeGate data={result} demo={demo} criteria={criteria} onChange={setCriteria} /> : section === 'Requirements' && result ? <Dashboard key={result.original_request + String(demo)} data={result} demo={demo} onOverview={() => navigate('Overview')} onClarify={() => navigate('ClarifyLoop')} /> : section === 'ImpactGraph' && result ? <ImpactGraph data={result} demo={demo} /> : section === 'Project Brief' && result ? null : section === 'ClarifyLoop' && result ? <ClarifyLoop data={result} demo={demo} questionLabels={questionLabels} onApply={next => { rememberQuestions(next); setResult(next) }} /> : <div className="placeholder-page"><div className="eyebrow"><span /> WORKSPACE</div><h1>{section}<span>.</span></h1><p>Analyze a request or load the example to get started.</p><Card className="empty-state"><div className="empty-icon"><Waypoints size={23} /></div><div><strong>No analysis yet.</strong><p>Start with a project request.</p></div><Button className="secondary" onClick={() => navigate('Overview')}>Go to Overview <ArrowRight size={15} /></Button></Card></div>}
         {result && <div hidden={section !== 'Project Brief'}><ProjectBrief key={workspaceVersion} data={result} demo={demo} initialBrief={briefDraft} onBriefChange={setBriefDraft} onChecklistChange={(id, completed) => setResult(current => current ? { ...current, deliverables_checklist: current.deliverables_checklist.map(d => d.id === id ? { ...d, completed } : d) } : current)} /></div>}
         </div>
       </div>

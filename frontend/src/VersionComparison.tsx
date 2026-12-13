@@ -11,7 +11,7 @@ function label(item: VersionItem) {
 export function VersionComparison({ diff }: { diff: VersionDiff }) {
   const sections = [
     ['Requirements', diff.requirements], ['Questions', diff.questions], ['Graph nodes', diff.nodes],
-    ['Graph edges', diff.edges], ['Deliverables', diff.deliverables],
+    ['Graph edges', diff.edges], ['Deliverables', diff.deliverables], ['Acceptance criteria', diff.acceptance_criteria],
   ] as const
   return <div aria-label="Version comparison"><h3>Changes compared with the current version</h3>
     {sections.map(([name, changes]) => <section key={name}><h4>{name}</h4>

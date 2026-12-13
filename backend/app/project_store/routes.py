@@ -9,6 +9,7 @@ from app.project_store.database import create_schema, session_factory
 from app.project_store.models import Project, ProjectVersion
 from app.project_store.security import capability_digest, new_capability, verify_capability
 from app.schemas.api import AnalysisResponse, StrictModel
+from app.schemas.readiness import AcceptanceCriterion, validate_criteria
 from app.schemas.validation import validate_analysis_semantics
 from app.config import get_settings
 
@@ -22,6 +23,7 @@ class Snapshot(StrictModel):
     is_demo: bool = False
     question_labels: dict[str, str] = Field(default_factory=dict)
     request_draft: str | None = Field(default=None, max_length=200000)
+    acceptance_criteria: list[AcceptanceCriterion] = Field(default_factory=list, max_length=1000)
 
 
 class SaveVersion(StrictModel):
@@ -57,6 +59,7 @@ def _response(version: ProjectVersion) -> VersionResponse:
 @router.post('', status_code=201)
 def create_project(snapshot: Snapshot, response: Response):
     validate_analysis_semantics(snapshot.analysis)
+    validate_criteria(snapshot.acceptance_criteria, snapshot.analysis)
     create_schema()
     token = new_capability()
     project_id = str(uuid.uuid4())
@@ -140,6 +143,7 @@ def reopen_decision(project_id: str, payload: ReopenDecision, request: Request, 
 @router.post('/{project_id}/versions', response_model=VersionResponse, status_code=201)
 def save_project_version(project_id: str, payload: SaveVersion, request: Request, response: Response, owner: OwnerHeader = None):
     validate_analysis_semantics(payload.snapshot.analysis)
+    validate_criteria(payload.snapshot.acceptance_criteria, payload.snapshot.analysis)
     if not owner and request.headers.get('origin') not in get_settings().get_cors_origins():
         raise HTTPException(status_code=403, detail='Origin not permitted.')
     create_schema()

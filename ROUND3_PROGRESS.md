@@ -29,6 +29,13 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Added owner-visible baseline metadata, version comparisons including evidence and graph changes, and historical decision reopening as a new optimistic version. Reopening preserves existing requirements, evidence and edited brief, restores recorded historical paths, recalculates priorities, and warns that related scope still needs manual review. A browser test verified comparison; backend tests cover reopening, duplicate/cyclic paths, immutable prior versions and ID conflicts.
 - Remaining: browser verification of a complete reopened-decision workflow, stronger review security/concurrency testing, and PostgreSQL verification. The full ScopeLock milestone is not yet verified. See `docs/SCOPELOCK_API.md`.
 
+## Milestone 3 — ScopeGate in progress
+
+- Added a deterministic weighted readiness engine and dashboard with completeness, evidence, decision resolution, acceptance criteria and dependency-risk dimensions. Empty or unidentified data scores zero where appropriate; graph priority is recalculated and the score is explicitly labelled a heuristic, not a probability.
+- Added requirement-linked owner-suggested and client-confirmed acceptance criteria. Confirmed claims require exact source quotations, with an explicit warning that quotation matches do not prove correct interpretation. Criteria persist in versioned project snapshots and are included in comparisons.
+- Tests cover fixed scoring, empty projects, recalculation, forged evidence and orphaned criteria. The complete backend suite passed 57 tests; frontend type checking and the production build passed. Browser testing displayed the demo score, added a suggested criterion, saved it and restored it after refresh. See `docs/SCOPEGATE.md` for weights and limits.
+- Remaining: broader end-to-end and PostgreSQL testing, plus the integrated judge workflow. ScopeLock's full reopening journey also remains to be browser-tested.
+
 ## Open risks
 
 - Real AI provider availability and quotas require continued verification.
