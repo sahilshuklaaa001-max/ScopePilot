@@ -20,6 +20,7 @@ class Snapshot(StrictModel):
     analysis: AnalysisResponse
     editable_brief: str = Field(max_length=200000)
     is_demo: bool = False
+    question_labels: dict[str, str] = Field(default_factory=dict)
 
 
 class SaveVersion(StrictModel):

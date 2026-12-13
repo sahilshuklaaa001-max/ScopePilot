@@ -23,6 +23,6 @@ export interface AnalysisResponse {
   clarification_history: Answer[]
 }
 
-export interface ProjectSnapshot { analysis: AnalysisResponse; editable_brief: string; is_demo: boolean }
+export interface ProjectSnapshot { analysis: AnalysisResponse; editable_brief: string; is_demo: boolean; question_labels: Record<string, string> }
 export interface ProjectVersion { id: string; project_id: string; number: number; created_at: string; snapshot: ProjectSnapshot }
 export interface CreatedProject { version: ProjectVersion }

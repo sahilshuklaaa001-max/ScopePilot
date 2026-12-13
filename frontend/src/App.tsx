@@ -48,7 +48,7 @@ function App() {
   const [projectBusy, setProjectBusy] = useState(true)
   const [projectMessage, setProjectMessage] = useState('')
   const [savedSnapshot, setSavedSnapshot] = useState('')
-  const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo }) : ''
+  const currentSnapshot = result ? JSON.stringify({ analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels }) : ''
   const hasUnsavedChanges = !!result && currentSnapshot !== savedSnapshot
 
   useEffect(() => {
@@ -69,6 +69,7 @@ function App() {
         if (!active) return
         setResult(version.snapshot.analysis); setInput(version.snapshot.analysis.original_request)
         setDemo(version.snapshot.is_demo); setBriefDraft(version.snapshot.editable_brief)
+        setQuestionLabels(version.snapshot.question_labels)
         setSaved({ id, version: version.number }); setWorkspaceVersion(v => v + 1)
         setSavedSnapshot(JSON.stringify(version.snapshot))
         setProjectMessage(`Restored saved version ${version.number}.`)
@@ -83,7 +84,7 @@ function App() {
     if (!result || projectBusy) return
     setProjectBusy(true); setProjectMessage('')
     try {
-      const snapshot = { analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo }
+      const snapshot = { analysis: result, editable_brief: briefDraft ?? generatedBrief(result), is_demo: demo, question_labels: questionLabels }
       if (saved) {
         const version = await api.saveProject(saved.id, saved.version, snapshot)
         setSaved({ ...saved, version: version.number }); setProjectMessage(`Saved version ${version.number}.`)

@@ -14,7 +14,8 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Added SQLAlchemy project and append-only version tables, Alembic migration, hashed owner capabilities in HTTP-only scoped cookies, transactional optimistic version compare-and-swap endpoints, and SQLite tests for ownership, immutable versions and concurrent saves.
 - Added explicit project saving and restoration of the latest project in the same browser. Browser testing saved a demo, edited its brief and checklist, saved a second version, and restored those edits after refresh. The UI warns about unsaved changes.
 - Verification: 50 backend tests passed (one pytest cache-permission warning); frontend TypeScript and production build passed. Browser restoration was tested with an isolated local SQLite database; no real AI provider was used.
-- Still incomplete: project selection/version history UI, preservation of question labels and unsaved request drafts, PostgreSQL verification, deployment configuration and documentation. Cookie-based ownership currently ties access to the browser; a secure recovery or transfer mechanism needs design. Do not treat this milestone as complete.
+- Question labels are persisted with each new snapshot so clarification history remains readable after restoration; legacy snapshots default to an empty label map.
+- Still incomplete: project selection/version history UI, preservation of unsaved request drafts, PostgreSQL verification, deployment configuration and documentation. Cookie-based ownership currently ties access to the browser; a secure recovery or transfer mechanism needs design. Do not treat this milestone as complete.
 - Local database setup: configure `DATABASE_URL`, then run `python -m alembic upgrade head` from `backend`; local HTTP also requires `COOKIE_SECURE=false`. Production cookies require HTTPS and `COOKIE_SECURE=true`.
 
 ## Open risks
