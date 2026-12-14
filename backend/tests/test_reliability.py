@@ -129,3 +129,16 @@ def test_provider_timeout_has_safe_specific_error():
     from app.services.ai_client import _safe_provider_error
     error = _safe_provider_error(TimeoutError('private details'))
     assert error.code == 'AI_TIMEOUT' and 'private details' not in error.message
+
+
+def test_database_connection_error_is_safe_and_retryable():
+    from sqlalchemy.exc import OperationalError
+    app = create_app()
+    @app.get('/test-database-error')
+    def fail():
+        raise OperationalError('private connection details', {}, Exception('private details'))
+    with TestClient(app) as client:
+        response = client.get('/test-database-error')
+    assert response.status_code == 503
+    assert response.json()['error']['code'] == 'DATABASE_UNAVAILABLE'
+    assert 'private' not in response.text

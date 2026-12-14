@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from sqlalchemy.exc import OperationalError
 
 from app.api.routes import router
 from app.api.readiness import router as readiness_router
@@ -72,6 +73,10 @@ def create_app() -> FastAPI:
         _request: Request, exc: AIProviderError
     ) -> JSONResponse:
         return _error_response(502, exc.code, exc.message)
+
+    @app.exception_handler(OperationalError)
+    async def database_unavailable_handler(_request: Request, _exc: OperationalError) -> JSONResponse:
+        return _error_response(503, "DATABASE_UNAVAILABLE", "Project storage is temporarily unavailable. Please retry.")
 
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(
