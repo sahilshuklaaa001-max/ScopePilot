@@ -164,6 +164,10 @@ def approve_baseline(project_id: str, link_id: str, request: Request, response: 
             raise HTTPException(status_code=404, detail='Review not found.')
         version = session.get(ProjectVersion, link.version_id)
         _lock_current(session, project_id, version.number)
+        session.refresh(link)
+        expires = link.expires_at.replace(tzinfo=timezone.utc) if link.expires_at.tzinfo is None else link.expires_at
+        if link.revoked_at is not None or expires <= datetime.now(timezone.utc):
+            raise HTTPException(status_code=409, detail='Review link is revoked or expired; request a new review.')
         analysis = version.snapshot['analysis']
         requirements = analysis['requirements']
         if not requirements or any(r['status'] != 'confirmed' for r in requirements) or analysis['clarification_questions']:
