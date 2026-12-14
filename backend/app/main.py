@@ -1,11 +1,15 @@
 """FastAPI application entrypoint, CORS configuration, and contract error handlers."""
 
 import logging
+import os
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.exc import OperationalError
 
@@ -102,6 +106,20 @@ def create_app() -> FastAPI:
     app.include_router(project_router)
     app.include_router(review_router)
     app.include_router(scenario_router)
+    static_dir = Path(os.environ.get('FRONTEND_DIST_DIR', '/app/frontend/dist')).resolve()
+    if (static_dir / 'index.html').is_file():
+        app.mount('/assets', StaticFiles(directory=static_dir / 'assets'), name='assets')
+
+        @app.get('/{path:path}', include_in_schema=False)
+        def frontend(path: str):
+            if path == 'api' or path.startswith('api/') or path == 'health' or path.startswith('health/'):
+                return _error_response(404, 'HTTP_404', 'Not Found')
+            candidate = (static_dir / path).resolve()
+            if candidate.is_relative_to(static_dir) and candidate.is_file():
+                return FileResponse(candidate)
+            if Path(path).suffix:
+                return _error_response(404, 'HTTP_404', 'Not Found')
+            return FileResponse(static_dir / 'index.html', headers={'Cache-Control': 'no-cache'})
     return app
 
 

@@ -57,6 +57,17 @@ def test_project_owner_and_immutable_versions(client):
     assert client.post(f'/api/projects/{project_id}/versions', headers=owner, json={'expected_version': 2, 'snapshot': snapshot}).status_code == 422
 
 
+def test_secure_same_site_owner_cookie(client, monkeypatch):
+    monkeypatch.setenv('COOKIE_SECURE', 'true')
+    monkeypatch.setenv('COOKIE_SAMESITE', 'lax')
+    get_settings.cache_clear()
+    analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
+    response = client.post('/api/projects', json={'analysis': analysis, 'editable_brief': 'Demo'})
+    cookie = response.headers['set-cookie'].lower()
+    assert response.status_code == 201
+    assert 'httponly' in cookie and 'secure' in cookie and 'samesite=lax' in cookie
+
+
 def test_concurrent_saves_only_one_succeeds(client):
     analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
     snapshot = {'analysis': analysis, 'editable_brief': 'Original', 'is_demo': True}

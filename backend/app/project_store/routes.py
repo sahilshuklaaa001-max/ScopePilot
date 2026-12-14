@@ -73,7 +73,7 @@ def create_project(snapshot: Snapshot, response: Response):
         session.flush()
         result = _response(version)
     secure = get_settings().cookie_secure
-    response.set_cookie('scopepilot_owner', token, httponly=True, secure=secure, samesite='none' if secure else 'lax', path=f'/api/projects/{project_id}', max_age=31536000)
+    response.set_cookie('scopepilot_owner', token, httponly=True, secure=secure, samesite=get_settings().cookie_samesite, path=f'/api/projects/{project_id}', max_age=31536000)
     response.headers['Cache-Control'] = 'no-store'
     return {'version': result}
 

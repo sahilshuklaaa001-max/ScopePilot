@@ -66,7 +66,7 @@ The built-in limiter is an in-memory, per-process safeguard and uses the socket 
 
 ## Deployment
 
-The root `render.yaml` describes a Docker web service and a static site. Before deployment, provision a persistent PostgreSQL database and privately configure `DATABASE_URL`, `GEMINI_API_KEY`, and the exact frontend origin in `CORS_ORIGINS`; set the static site's `VITE_API_BASE_URL` to the backend HTTPS origin. The container runs migrations at startup. A disposable local PostgreSQL test passed migrations and selected concurrency checks. Cross-site cookie behavior and the production hosting setup remain unverified, so this branch is not deployment-ready. The frontend build runs from the repository root because it imports `docs/sample-response.json`.
+The root `Dockerfile` builds the frontend and serves it through FastAPI on the same origin. In Render, use a Docker web service with repository root as the build context (clear the previous `backend` root directory) and `./Dockerfile` as the Dockerfile path. Set `CORS_ORIGINS` to the exact HTTPS origin of this combined service, `COOKIE_SECURE=true`, `COOKIE_SAMESITE=lax`, `AI_PROVIDER=gemini`, and the existing `GEMINI_MODEL`; configure `DATABASE_URL` and `GEMINI_API_KEY` privately. Keep the Neon-provided TLS query parameters in `DATABASE_URL`. The frontend uses relative API URLs; do not set a frontend API URL in the Docker build. The container runs migrations before starting. Existing browser projects on another origin cannot automatically transfer their owner cookies or local project IDs. Verify the service and review flow after an authorized deployment. The previous separate static site is not needed for this architecture; do not remove it until the replacement has been verified.
 
 ## Known limitations
 

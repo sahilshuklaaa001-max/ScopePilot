@@ -78,3 +78,10 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Fixed reviewer visibility of applied scenario assumptions, which are explicitly labelled hypothetical. Verified basic cross-project authorization, duplicate actions, expired and revoked links through backend tests.
 - Backend: 68 passed, 1 skipped (opt-in PostgreSQL test not configured for this run). Frontend: production build and four focused tests passed. Earlier disposable PostgreSQL integration and Docker startup checks passed as recorded above. No live AI, deployment or push was used for this checkpoint.
 - Remaining production work includes cross-site cookie and hosting verification, broader security review and an appropriate trusted edge rate limit. Goal remains paused.
+
+## Same-origin deployment preparation
+
+- Added a root multi-stage Dockerfile that builds the React app and serves it from FastAPI, with relative frontend API URLs. The Render Docker build context must be the repository root, with `./Dockerfile`; set `CORS_ORIGINS` to the combined service HTTPS origin, `COOKIE_SECURE=true`, and `COOKIE_SAMESITE=lax`.
+- Local combined image built and ran. Root and direct frontend route returned 200, health returned ok, and an unknown API route returned 404. Browser testing on localhost verified demo project save and refresh restoration, version history, a review link and an approval. Secure-cookie behavior over HTTPS and actual Neon connectivity were not tested locally.
+- Twenty-one focused tests passed, covering static routing, secure SameSite cookies, preservation of PostgreSQL TLS URL options, project authorization, review links and reliability. The previously recorded disposable PostgreSQL migration/concurrency test remains relevant; no production credentials were used.
+- Existing browser owner cookies and local project identifiers are origin-bound and cannot automatically migrate from the old separate frontend origin. No deployment or push was performed.

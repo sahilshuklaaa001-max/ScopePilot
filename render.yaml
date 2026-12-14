@@ -2,7 +2,7 @@ services:
   - type: web
     name: scopepilot-api
     runtime: docker
-    rootDir: backend
+    dockerfilePath: ./Dockerfile
     plan: free
     healthCheckPath: /health
     envVars:
@@ -18,13 +18,5 @@ services:
         sync: false
       - key: COOKIE_SECURE
         value: "true"
-  - type: web
-    name: scopepilot-frontend
-    runtime: static
-    buildCommand: npm --prefix frontend ci && npm --prefix frontend run build
-    staticPublishPath: frontend/dist
-    envVars:
-      - key: NODE_VERSION
-        value: 22.14.0
-      - key: VITE_API_BASE_URL
-        sync: false
+      - key: COOKIE_SAMESITE
+        value: lax

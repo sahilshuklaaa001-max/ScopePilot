@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     ai_requests_per_minute: int = Field(default=12, ge=1, le=1000)
     database_url: str = Field(default='sqlite:///./scopepilot.db')
     cookie_secure: bool = Field(default=True)
+    cookie_samesite: Literal['lax', 'strict', 'none'] = 'lax'
     cors_origins: str = Field(
         default="http://localhost:5173,http://127.0.0.1:5173"
     )
