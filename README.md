@@ -66,7 +66,7 @@ The built-in limiter is an in-memory, per-process safeguard and uses the socket 
 
 ## Deployment
 
-The root `render.yaml` describes a Docker web service and a static site. Before deployment, provision a persistent PostgreSQL database and privately configure `DATABASE_URL`, `GEMINI_API_KEY`, and the exact frontend origin in `CORS_ORIGINS`; set the static site's `VITE_API_BASE_URL` to the backend HTTPS origin. The container runs migrations at startup. PostgreSQL behavior and cross-site cookie behavior have not yet been verified, so this branch is not deployment-ready. The frontend build runs from the repository root because it imports `docs/sample-response.json`.
+The root `render.yaml` describes a Docker web service and a static site. Before deployment, provision a persistent PostgreSQL database and privately configure `DATABASE_URL`, `GEMINI_API_KEY`, and the exact frontend origin in `CORS_ORIGINS`; set the static site's `VITE_API_BASE_URL` to the backend HTTPS origin. The container runs migrations at startup. A disposable local PostgreSQL test passed migrations and selected concurrency checks. Cross-site cookie behavior and the production hosting setup remain unverified, so this branch is not deployment-ready. The frontend build runs from the repository root because it imports `docs/sample-response.json`.
 
 ## Known limitations
 

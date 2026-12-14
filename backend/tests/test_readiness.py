@@ -20,6 +20,7 @@ def test_readiness_formula_and_source_backed_criteria():
     assert body['score'] == 31
     assert [d['score'] for d in body['dimensions']] == [50, 75, 0, 0, 18]
     assert body['high_impact_decisions'][0]['priority'] == 9
+    assert any('acceptance criteria' in blocker for blocker in body['blockers'])
     suggested = {'id': 'criterion-1', 'requirement_id': 'req-booking', 'description': 'A booking is recorded.', 'origin': 'owner_suggested', 'evidence': None}
     assert post(SAMPLE, [suggested]).json()['score'] == 31
     confirmed = {**suggested, 'origin': 'client_confirmed', 'evidence': {'source_type': 'original_request', 'source_id': 'original', 'quote': 'We need a website where customers can book fitness classes.'}}

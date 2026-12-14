@@ -59,6 +59,7 @@ def calculate_readiness(analysis: AnalysisResponse, criteria: list[AcceptanceCri
     if len(evidenced) < total:
         recommendations.append('Find exact source evidence for requirements where available; do not invent quotations.')
     if len(covered) < total:
+        blockers.append(f'{total - len(covered)} requirements lack source-backed, client-confirmed acceptance criteria.')
         recommendations.append('Define measurable acceptance criteria and obtain source-backed client confirmation.')
     if not known_ids:
         recommendations.append('Review whether important decisions have been identified; none are recorded.')

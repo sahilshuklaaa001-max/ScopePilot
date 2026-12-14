@@ -6,12 +6,18 @@ export const demoAnalysis: AnalysisResponse = sample as AnalysisResponse
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
 
 async function request<T>(path: string, body?: unknown, reviewToken?: string): Promise<T> {
-  const response = await fetch(`${apiBase}${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    credentials: 'include',
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(reviewToken ? { 'X-Review-Token': reviewToken } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  let response: Response
+  try {
+    response = await fetch(`${apiBase}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      credentials: 'include',
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(reviewToken ? { 'X-Review-Token': reviewToken } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+  } catch (cause) {
+    if (cause instanceof TypeError) throw new Error('Could not reach the service. Check the connection and try again.')
+    throw cause
+  }
   if (!response.ok) {
     const error = await response.json().catch(() => null) as ErrorResponse | null
     throw new Error(error?.error?.message || 'The service could not complete the request.')

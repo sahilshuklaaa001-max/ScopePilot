@@ -7,3 +7,4 @@
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .project-toolbar{flex-wrap:wrap;gap:14px}.project-controls{flex-wrap:wrap;align-items:center;max-width:100%}.project-controls label{font-size:12px;color:#b7c6d5}.project-controls select{max-width:100%;background:#1b293a;color:#e0e9f1;border:1px solid #3a4a5d;border-radius:7px;padding:9px;font-size:12px}.project-controls select:focus-visible{outline:2px solid #55d8c5;outline-offset:3px}
 .dashboard input:not([type=checkbox]){width:100%;max-width:100%;background:#1b293a;color:#e0e9f1;border:1px solid #3a4a5d;border-radius:7px;padding:10px;font:inherit}.dashboard input:focus-visible{outline:2px solid #55d8c5;outline-offset:3px}.scenario-added{color:#9fe4b8}.scenario-removed{color:#ffb1b7}
+.dashboard-section>label:not(:has(input[type=checkbox])){display:block;margin:14px 0 6px;font-size:12px;font-weight:600;color:#c4d5df}

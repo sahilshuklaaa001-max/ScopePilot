@@ -266,3 +266,18 @@ def test_concurrent_scenario_application_creates_only_one_version(client):
         codes = list(executor.map(lambda _: client.post(f"{endpoint}/{scenario['id']}/apply", headers=owner, json={'expected_version': 1}).status_code, range(2)))
     assert sorted(codes) == [201, 409]
     assert len(client.get(f'/api/projects/{project}/versions', headers=owner).json()) == 2
+
+
+def test_project_owner_cannot_access_another_project_or_revoke_its_review(client):
+    analysis = json.loads((Path(__file__).resolve().parents[2] / 'docs/sample-response.json').read_text(encoding='utf8'))
+    snapshot = {'analysis': analysis, 'editable_brief': 'Demo'}
+    first = client.post('/api/projects', json=snapshot)
+    second = client.post('/api/projects', json=snapshot)
+    first_id = first.json()['version']['project_id']
+    second_id = second.json()['version']['project_id']
+    first_owner = {'X-Project-Owner': first.cookies.get('scopepilot_owner')}
+    second_owner = {'X-Project-Owner': second.cookies.get('scopepilot_owner')}
+    assert client.get(f'/api/projects/{second_id}', headers=first_owner).status_code == 404
+    link = client.post(f'/api/projects/{second_id}/review-links', headers=second_owner, json={'version_number': 1}).json()
+    assert client.post(f"/api/projects/{first_id}/review-links/{link['id']}/revoke", headers=first_owner).status_code == 404
+    assert client.get(f"/api/reviews/{link['id']}", headers={'X-Review-Token': link['token']}).status_code == 200

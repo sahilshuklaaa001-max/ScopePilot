@@ -14,7 +14,7 @@ export function generatedBrief(data: AnalysisResponse) {
     '', '## Constraints', 'To be confirmed',
     '', '## Responsibilities', 'To be confirmed',
     '', '## Timeline', 'To be confirmed',
-    '', '## Unresolved decisions', ...(questions.length ? questions.map(q => `- ${q.question} (Priority ${q.priority})`) : ['To be confirmed']),
+    '', '## Unresolved decisions', ...(questions.length ? questions.map(q => `- ${q.question} (Priority ${q.priority})`) : ['None identified; review before treating scope as complete.']),
   ].join('\n')
 }
 export function ProjectBrief({ data, demo, initialBrief, onBriefChange, onChecklistChange }: { data: AnalysisResponse; demo: boolean; initialBrief?: string; onBriefChange: (text: string) => void; onChecklistChange: (id: string, completed: boolean) => void }) {
@@ -31,7 +31,11 @@ export function ProjectBrief({ data, demo, initialBrief, onBriefChange, onCheckl
   }
   function reset() {
     if (!window.confirm('Reset the brief and checklist to their generated values? Your edits will be lost.')) return
-    const original = generatedBrief(data); setText(original); onBriefChange(original); setEdited(false); setChecked(Object.fromEntries(data.deliverables_checklist.map(d => [d.id, d.completed]))); setMessage('Brief and checklist reset.')
+    const original = generatedBrief(data)
+    setText(original); onBriefChange(original); setEdited(false)
+    setChecked(Object.fromEntries(data.deliverables_checklist.map(d => [d.id, false])))
+    data.deliverables_checklist.filter(d => d.completed).forEach(d => onChecklistChange(d.id, false))
+    setMessage('Brief reset and checklist cleared.')
   }
   function download() {
     const blob = new Blob([`${text}\n\n## Proposed deliverables checklist (not confirmed scope)\n${checklist}\n`], { type: 'text/markdown;charset=utf-8' })

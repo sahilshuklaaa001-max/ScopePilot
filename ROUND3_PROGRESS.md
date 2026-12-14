@@ -17,8 +17,8 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Question labels are persisted with each new snapshot so clarification history remains readable after restoration; legacy snapshots default to an empty label map.
 - Project snapshots also preserve the current request draft separately from the immutable original request; older snapshots restore the original request as the draft. Unsaved changes still require an explicit save.
 - Added browser-local saved-project selection and read-only version history. Browser testing created a second demo, reopened the first, inspected version 1 and verified that its version 2 brief and checklist were intact. Only project identifiers are stored in browser storage; owner capabilities stay in HTTP-only cookies.
-- Updated the Docker image to include and run migrations and the Render configuration to require a database URL. Docker daemon unavailable locally, so the image and PostgreSQL are not yet verified; no deployment was attempted.
-- Still incomplete: PostgreSQL verification, cross-site cookie testing, and deployment verification. Cookie-based ownership currently ties access to the browser; a secure recovery or transfer mechanism needs design. A draft with no analysis cannot yet be saved. Do not treat this milestone as complete.
+- Updated the Docker image to include and run migrations and the Render configuration to require a database URL. The image built and passed a disposable local startup, migration, health and project create/read smoke test; no deployment was attempted.
+- Still incomplete: cross-site cookie testing and production deployment verification. Cookie-based ownership currently ties access to the browser; a secure recovery or transfer mechanism needs design. A draft with no analysis cannot yet be saved. Do not treat this milestone as complete.
 - Local database setup: configure `DATABASE_URL`, then run `python -m alembic upgrade head` from `backend`; local HTTP also requires `COOKIE_SECURE=false`. Production cookies require HTTPS and `COOKIE_SECURE=true`.
 
 ## Milestone 2 — in progress: ScopeLock
@@ -63,3 +63,18 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Real AI provider availability and quotas require continued verification.
 - Production PostgreSQL behavior and review-link security require explicit tests before deployment.
 - Reopening relies on a historical snapshot that contains the question. Related requirement classification is not inferred and requires manual review.
+
+## Latest verification
+
+- A disposable local PostgreSQL container passed migrations, owner access, concurrent duplicate review actions, concurrent scenario application, stale-review rejection and revocation (1 integration test).
+- The backend Docker image built, and a disposable local container passed startup migration, health, and project create/read checks.
+- At a 375-pixel viewport, overview, ScopeTwin, ScopeGate, ImpactGraph and Project Brief showed no page-level horizontal overflow. A controlled outage preserved an edited brief and retry succeeded; the connection error is now clearer.
+- Fixed checklist reset and flagged missing confirmed acceptance criteria as readiness blockers. Deferred ImpactGraph loading removed the frontend bundle-size warning. The full backend suite passed 67 tests, four focused frontend tests passed, and the production build passed before this documentation update.
+- Remaining: production-host and cross-site cookie verification, broader security and integration review, and a complete cross-module journey in one session. No deployment or push was performed.
+
+## Focused integration checkpoint
+
+- In one isolated browser workspace, verified sample evidence, two ScopeTwin alternatives and comparison, scenario application, ScopeGate recalculation and criteria, manual demo clarifications, four reviewer approvals, baseline creation, refresh restoration, and Markdown export. The downloaded file contained the edited brief; the disposable review link was revoked.
+- Fixed reviewer visibility of applied scenario assumptions, which are explicitly labelled hypothetical. Verified basic cross-project authorization, duplicate actions, expired and revoked links through backend tests.
+- Backend: 68 passed, 1 skipped (opt-in PostgreSQL test not configured for this run). Frontend: production build and four focused tests passed. Earlier disposable PostgreSQL integration and Docker startup checks passed as recorded above. No live AI, deployment or push was used for this checkpoint.
+- Remaining production work includes cross-site cookie and hosting verification, broader security review and an appropriate trusted edge rate limit. Goal remains paused.
