@@ -142,3 +142,25 @@ def test_database_connection_error_is_safe_and_retryable():
     assert response.status_code == 503
     assert response.json()['error']['code'] == 'DATABASE_UNAVAILABLE'
     assert 'private' not in response.text
+
+
+def test_project_and_review_limits_are_separate_from_ai():
+    middleware = RequestProtection(None, max_bytes=1024, ai_requests_per_minute=2)
+    for _ in range(60):
+        assert middleware._allow('create:client', 60)[0]
+    assert not middleware._allow('create:client', 60)[0]
+    assert middleware._allow('review-link:client', 60)[0]
+    assert middleware._allow('review-action:client', 60)[0]
+    assert middleware._allow('client')[0]
+
+
+def test_project_and_review_endpoints_return_429_after_limit(monkeypatch):
+    get_settings.cache_clear()
+    with TestClient(create_app()) as client:
+        for path in ['/api/projects', '/api/projects/nonexistent/review-links', '/api/reviews/nonexistent/actions']:
+            for _ in range(60):
+                assert client.post(path, json={}).status_code != 429
+            response = client.post(path, json={})
+            assert response.status_code == 429
+            assert int(response.headers['retry-after']) > 0
+    get_settings.cache_clear()

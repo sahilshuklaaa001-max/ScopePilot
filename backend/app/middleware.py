@@ -22,7 +22,7 @@ class RequestProtection:
         await send({'type': 'http.response.start', 'status': status, 'headers': headers})
         await send({'type': 'http.response.body', 'body': body})
 
-    def _allow(self, host: str) -> tuple[bool, int]:
+    def _allow(self, host: str, limit: int | None = None) -> tuple[bool, int]:
         now = time.monotonic()
         with self.lock:
             # Prune expired entries and cap state growth under many distinct clients.
@@ -38,7 +38,7 @@ class RequestProtection:
             timestamps = self.clients.setdefault(host, deque())
             while timestamps and timestamps[0] <= now - 60:
                 timestamps.popleft()
-            if len(timestamps) >= self.limit:
+            if len(timestamps) >= (limit if limit is not None else self.limit):
                 return False, max(1, int(61 - (now - timestamps[0])))
             timestamps.append(now)
             return True, 0
@@ -67,6 +67,14 @@ class RequestProtection:
                 allowed, retry = self._allow(client[0] if client else 'unknown')
                 if not allowed:
                     await self._reject(send, 429, 'RATE_LIMITED', 'Too many analysis requests. Wait before retrying.', retry)
+                    return
+            if method == 'POST' and (path == '/api/projects' or (path.startswith('/api/projects/') and path.endswith('/review-links')) or (path.startswith('/api/reviews/') and path.endswith('/actions'))):
+                client = scope.get('client')
+                host = client[0] if client else 'unknown'
+                category = 'create' if path == '/api/projects' else 'review-link' if path.endswith('/review-links') else 'review-action'
+                allowed, retry = self._allow(f'{category}:{host}', 60)
+                if not allowed:
+                    await self._reject(send, 429, 'RATE_LIMITED', 'Too many requests. Wait before retrying.', retry)
                     return
             chunks, size = [], 0
             while True:
