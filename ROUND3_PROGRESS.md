@@ -140,3 +140,8 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 
 - The production unavailable message indicates the existing 5xx classification; current upstream cause remains unverified. Earlier minimal Gemini calls returned 503; no new billable provider calls were made.
 - Added explicit 400/404 classifications and opt-in cross-provider fallback for timeout, 429 and 5xx only. Fallback is disabled by default; no demo substitution. Backend tests: 84 passed, 2 skipped; focused provider/reliability/hardening tests: 39 passed. All provider tests were mocked. ASI:One API compatibility is documented but not implemented or tested. No push or deployment.
+
+
+## ASI:One adapter
+
+- Added ASI as an optional primary or fallback provider using the OpenAI-compatible endpoint and separate server-side key/model. Existing schema and deterministic evidence processing remain in use. No live API requests were made. Backend tests: 90 passed, 2 skipped; ASI compatibility and account entitlement remain unverified.

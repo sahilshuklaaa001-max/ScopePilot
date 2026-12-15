@@ -17,10 +17,12 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    ai_provider: Literal["gemini", "openai"] = Field(default="gemini")
-    ai_fallback_provider: Literal["", "gemini", "openai"] = Field(default="")
+    ai_provider: Literal["gemini", "openai", "asi"] = Field(default="gemini")
+    ai_fallback_provider: Literal["", "gemini", "openai", "asi"] = Field(default="")
     gemini_api_key: str = Field(default="")
     gemini_model: str = Field(default="gemini-3.5-flash-lite")
+    asi_api_key: str = Field(default="")
+    asi_model: str = Field(default="asi1")
     openai_api_key: str = Field(default="")
     openai_model: str = Field(default="gpt-4o-mini")
     ai_timeout_seconds: float = Field(default=30.0, gt=0)

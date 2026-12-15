@@ -214,23 +214,27 @@ class OpenAIAIClient:
         self._settings = settings
 
     def _generate(self, prompt: str) -> AIAnalysisDraft:
-        if not self._settings.openai_api_key.strip():
+        is_asi = isinstance(self, ASIAIClient)
+        api_key = self._settings.asi_api_key if is_asi else self._settings.openai_api_key
+        model = self._settings.asi_model if is_asi else self._settings.openai_model
+        if not api_key.strip():
             raise AIProviderError(
-                "OpenAI API key is not configured.",
+                "ASI API key is not configured." if is_asi else "OpenAI API key is not configured.",
                 code="AI_PROVIDER_UNCONFIGURED",
             )
         try:
             from openai import OpenAI
 
             client = OpenAI(
-                api_key=self._settings.openai_api_key,
+                api_key=api_key,
+                **({"base_url": "https://api.asi1.ai/v1"} if is_asi else {}),
                 timeout=self._settings.ai_timeout_seconds,
                 max_retries=0,
             )
             for attempt in range(2):
                 try:
                     completion = client.beta.chat.completions.parse(
-                        model=self._settings.openai_model,
+                        model=model,
                         messages=[
                             {"role": "system", "content": _SYSTEM_PROMPT},
                             {"role": "user", "content": prompt},
@@ -270,6 +274,10 @@ class OpenAIAIClient:
         return self._generate(_build_clarify_prompt(previous_analysis, new_answers))
 
 
+class ASIAIClient(OpenAIAIClient):
+    """ASI:One through its OpenAI-compatible structured-output endpoint."""
+
+
 class FallbackAIClient:
     """Opt-in fallback for availability failures only."""
     def __init__(self, primary, fallback):
@@ -292,7 +300,7 @@ class FallbackAIClient:
 
 
 def create_ai_client(settings: Settings) -> AIClientProtocol:
-    providers = {"gemini": GeminiAIClient, "openai": OpenAIAIClient}
+    providers = {"gemini": GeminiAIClient, "openai": OpenAIAIClient, "asi": ASIAIClient}
     primary = providers[settings.ai_provider](settings)
     if settings.ai_fallback_provider and settings.ai_fallback_provider != settings.ai_provider:
         return FallbackAIClient(primary, providers[settings.ai_fallback_provider](settings))
