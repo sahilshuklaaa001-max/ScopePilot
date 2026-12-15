@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     )
 
     ai_provider: Literal["gemini", "openai"] = Field(default="gemini")
+    ai_fallback_provider: Literal["", "gemini", "openai"] = Field(default="")
     gemini_api_key: str = Field(default="")
     gemini_model: str = Field(default="gemini-3.5-flash-lite")
     openai_api_key: str = Field(default="")

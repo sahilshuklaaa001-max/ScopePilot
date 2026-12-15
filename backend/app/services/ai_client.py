@@ -59,6 +59,10 @@ def _safe_provider_error(exc: Exception) -> AIProviderError:
     code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
     if isinstance(exc, TimeoutError) or type(exc).__name__ in {'APITimeoutError', 'TimeoutException', 'ConnectTimeout', 'ReadTimeout', 'WriteTimeout', 'PoolTimeout'}:
         return AIProviderError("AI provider timed out. Please retry when the service is available.", code="AI_TIMEOUT")
+    if code == 400:
+        return AIProviderError("AI provider rejected the request or schema. Check model configuration.", code="AI_INVALID_REQUEST")
+    if code == 404:
+        return AIProviderError("AI model or endpoint not found. Check account access and configuration.", code="AI_MODEL_NOT_FOUND")
     if code == 429:
         return AIProviderError("AI provider rate limit or quota reached. Check provider usage before retrying.", code="AI_RATE_LIMITED")
     if code in (401, 403):
@@ -266,8 +270,30 @@ class OpenAIAIClient:
         return self._generate(_build_clarify_prompt(previous_analysis, new_answers))
 
 
+class FallbackAIClient:
+    """Opt-in fallback for availability failures only."""
+    def __init__(self, primary, fallback):
+        self.primary, self.fallback = primary, fallback
+
+    def _call(self, method, *args):
+        try:
+            return getattr(self.primary, method)(*args)
+        except AIProviderError as exc:
+            if exc.code not in {"AI_PROVIDER_UNAVAILABLE", "AI_TIMEOUT", "AI_RATE_LIMITED"}:
+                raise
+            logger.warning("Primary provider unavailable (%s); attempting configured fallback.", exc.code)
+            return getattr(self.fallback, method)(*args)
+
+    def analyze_request(self, original_request):
+        return self._call("analyze_request", original_request)
+
+    def clarify_request(self, previous_analysis, new_answers):
+        return self._call("clarify_request", previous_analysis, new_answers)
+
+
 def create_ai_client(settings: Settings) -> AIClientProtocol:
-    """Instantiate the configured AI provider client."""
-    if settings.ai_provider == "openai":
-        return OpenAIAIClient(settings)
-    return GeminiAIClient(settings)
+    providers = {"gemini": GeminiAIClient, "openai": OpenAIAIClient}
+    primary = providers[settings.ai_provider](settings)
+    if settings.ai_fallback_provider and settings.ai_fallback_provider != settings.ai_provider:
+        return FallbackAIClient(primary, providers[settings.ai_fallback_provider](settings))
+    return primary

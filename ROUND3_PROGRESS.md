@@ -134,3 +134,9 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Created a disposable review in the in-app browser and opened it in a separate Brave browser. The reviewer could view the shared version, and a direct request from that browser to owner version history returned 404. A revision request appeared in the owner's activity with the supplied text and one revision request. Revocation was submitted and confirmed in the UI.
 - A harmless image/onerror-shaped reviewer comment appeared literally in the owner UI, with no corresponding img[onerror] element. Requirements, scenario descriptions and acceptance criteria were not tested with untrusted fixtures; this is not a general XSS verification.
 - At a 375px viewport, Overview, Requirements, ImpactGraph, ClarifyLoop, ScopeTwin, ScopeGate, ScopeLock and Project Brief showed no page-level horizontal overflow. New Analysis navigation and full keyboard/accessibility behavior were not conclusively verified. No application code was changed; no regression tests were rerun.
+
+
+## Provider investigation checkpoint
+
+- The production unavailable message indicates the existing 5xx classification; current upstream cause remains unverified. Earlier minimal Gemini calls returned 503; no new billable provider calls were made.
+- Added explicit 400/404 classifications and opt-in cross-provider fallback for timeout, 429 and 5xx only. Fallback is disabled by default; no demo substitution. Backend tests: 84 passed, 2 skipped; focused provider/reliability/hardening tests: 39 passed. All provider tests were mocked. ASI:One API compatibility is documented but not implemented or tested. No push or deployment.

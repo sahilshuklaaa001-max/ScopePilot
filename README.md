@@ -41,9 +41,9 @@ Scenarios reference a base version. Review links reference a project version and
 
 ## Algorithms
 
-**Question priority** is `2 × criticality + min(5, unique reachable affected components)`, where criticality is 1–3. Traversal follows directed edges, is cycle-safe and counts each reachable component once. The score is a ranking, not a probability.
+**Question priority** is `2 Ã— criticality + min(5, unique reachable affected components)`, where criticality is 1â€“3. Traversal follows directed edges, is cycle-safe and counts each reachable component once. The score is a ranking, not a probability.
 
-**ScopeGate readiness** combines five integer dimensions: confirmed requirement completeness (30%), exact evidence coverage (20%), resolved identified questions (20%), source-backed client-confirmed acceptance coverage (20%) and dependency risk (10%). Each dimension uses integer percentages; the weighted sum is divided by 100 and rounded down. For open questions, dependency risk is `floor(100 × (11 − highest priority) / 11)`; no open questions score 100 only when decision history exists, otherwise 0. No requirements also yields dependency risk 0. A high score is not a probability of success or a guarantee of completeness. See [ScopeGate details](docs/SCOPEGATE.md).
+**ScopeGate readiness** combines five integer dimensions: confirmed requirement completeness (30%), exact evidence coverage (20%), resolved identified questions (20%), source-backed client-confirmed acceptance coverage (20%) and dependency risk (10%). Each dimension uses integer percentages; the weighted sum is divided by 100 and rounded down. For open questions, dependency risk is `floor(100 Ã— (11 âˆ’ highest priority) / 11)`; no open questions score 100 only when decision history exists, otherwise 0. No requirements also yields dependency risk 0. A high score is not a probability of success or a guarantee of completeness. See [ScopeGate details](docs/SCOPEGATE.md).
 
 ## API
 
@@ -138,6 +138,7 @@ Open `http://127.0.0.1:5173` and select **Try Interactive Demo**. Backend health
 | `COOKIE_SECURE`, `COOKIE_SAMESITE` | Set `false` only for local HTTP; production HTTPS uses `true` and `lax`. |
 | `CORS_ORIGINS` | Comma-separated exact allowed frontend origins without trailing slashes. |
 | `AI_PROVIDER` | `gemini` or `openai`; choosing one does not establish provider availability. |
+| `AI_FALLBACK_PROVIDER` | Optional different provider (`gemini` or `openai`); blank disables fallback. Configure its backend key and model separately. Enabling it sends client data to that provider and can incur charges. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend-only Gemini secret and model; example model is a configuration example, not a current availability guarantee. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Backend-only alternative provider settings. |
 | `AI_TIMEOUT_SECONDS` | Provider timeout; default 30 seconds. |
@@ -190,3 +191,11 @@ The prepared [Render Blueprint](render.yaml) uses a Docker web service and `/hea
 Git history identifies **Sahil** (`sahilshuklaaa001-max`) as author of the foundation, frontend workspace and subsequent integration, Round 3 and verification commits; **Digant Shukla** authored backend commits including API, analyzer, evidence and brief-generator changes. Commit authorship is evidence of recorded contributions, not a complete account of every person's work or review.
 
 This project was developed with AI assistance, including Codex-assisted implementation, debugging, testing and documentation. AI-generated code and analysis require human review; recorded test results and limitations above describe what was actually checked rather than guaranteeing correctness.
+
+## Provider availability and fallback
+
+The reported production message corresponds to an upstream 5xx classification; available evidence does not identify the current account-specific cause. Earlier 503 responses included a minimal Gemini request, but do not establish the cause of the current outage. HTTP 429 maps to rate limit/quota, 401/403 to access, 400 to invalid request/schema, and 404 to model/endpoint availability; provider response bodies are not exposed. Timeouts and malformed output are reported separately.
+
+Fallback is **disabled by default**. An operator who authorizes alternate-provider data transfer and charges may set `AI_FALLBACK_PROVIDER=openai` with `OPENAI_API_KEY` and a supported `OPENAI_MODEL`, or `AI_FALLBACK_PROVIDER=gemini` with `GEMINI_API_KEY` and `GEMINI_MODEL`. It is attempted only after a primary timeout, 429 or 5xx, and each provider retains its bounded retry policy. Configuration, authentication and malformed-output failures are not silently bypassed. A fallback response still passes the same validation and evidence checks. No demo response replaces a failed live response. Restart after changing backend environment variables. Verify provider account entitlement, model access, quota and costs privately before enabling it; no live fallback has been verified.
+
+[Google structured output documentation](https://ai.google.dev/gemini-api/docs/structured-output) describes JSON schema support; [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-4o-mini) documents Structured Outputs for the existing OpenAI example. ASI:One documents an [OpenAI-compatible API and structured data](https://docs.asi1.ai/documentation/getting-started/overview) and a separate [developer API key setup](https://docs.asi1.ai/documentation/getting-started/quickstart). ScopePilot does not yet implement or verify ASI:One compatibility, and a Pro subscription is not evidence of developer API entitlement.
