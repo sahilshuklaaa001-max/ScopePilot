@@ -150,3 +150,9 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 
 - Full backend suite with disposable PostgreSQL: 92 passed. Frontend production build and 4 tests passed. A local clean clone completed npm ci and frontend build; clean-clone backend installation was initiated but not confirmed in this checkpoint. Combined Docker image built, started, served `/` (200) and `/health` (ok). New Analysis was keyboard-activated with Enter.
 - Common tracked credential-pattern scan returned no matches. Browser untrusted-text fixtures for requirements, scenarios and criteria and comprehensive keyboard accessibility remain outstanding. No live AI calls, push or deployment.
+
+## Clean-clone and browser fixture follow-up
+
+- Windows clean clone: backend virtual environment, dependencies and Alembic migrations completed; 5 API contract tests passed. Linux setup was not independently tested.
+- Harmless HTML-shaped strings were displayed literally without an img/onerror element in requirement, scenario and acceptance-criterion views; reviewer comment had been checked previously. These checks do not prove general XSS safety.
+- New Analysis keyboard activation was verified in the preceding checkpoint. A further keyboard/focus check timed out in the browser control; full focus visibility and accessible-label coverage remain outstanding. No application code was changed.

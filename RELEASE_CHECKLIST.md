@@ -27,3 +27,8 @@
 - Confirm health and same-origin HTTPS, database persistence and project restore with disposable data.
 - Verify review access in a separate session, revision and approval behavior, then revoke temporary links.
 - Once provider usage is authorized, verify one controlled live analysis and clarification, evidence/graph consistency, provider failure handling and no demo substitution. Do not disclose credentials.
+
+## Follow-up verification
+
+- Windows clean-clone backend install and migrations succeeded; 5 contract tests passed. Linux remains unverified.
+- Harmless HTML-shaped requirement, scenario and acceptance-criterion text rendered literally in tested views; reviewer comment was checked previously. Comprehensive XSS and keyboard/focus accessibility checks remain open; the follow-up browser control timed out.
