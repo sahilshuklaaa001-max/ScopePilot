@@ -117,3 +117,9 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 
 - Added separate per-process limits of 60 requests per minute per socket peer for project creation, review-link creation and reviewer actions, with 429 and Retry-After responses. Focused reliability and security tests passed: 12. This is not a shared or proxy-aware edge limit and can group users behind a proxy; trusted edge protection remains needed.
 - PostgreSQL container testing was blocked because Docker Desktop's Linux daemon was unavailable. Browser XSS verification, the full integrated journey, and desktop/mobile checks were not completed in this checkpoint. No AI provider changes, push or deployment were made.
+
+## PostgreSQL verification follow-up
+
+- Started a disposable localhost-only PostgreSQL 16 container, ran the existing integration test successfully (1 passed), and stopped the container. The test covers migrations, project persistence, version history, concurrent scenario application, duplicate review actions and revocation; it does not independently establish approved-baseline integrity on PostgreSQL.
+- Focused backend security/reliability suite: 12 passed, 1 PostgreSQL test skipped in the separate SQLite run. Frontend TypeScript/production build and four frontend tests passed. Existing per-peer 60/minute limits may group users behind a proxy and are not a shared edge limit.
+- Browser XSS verification, complete end-to-end journey and full desktop/mobile checks were not completed in this checkpoint. No provider integration, push or deployment changes were made.
