@@ -145,3 +145,8 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 ## ASI:One adapter
 
 - Added ASI as an optional primary or fallback provider using the OpenAI-compatible endpoint and separate server-side key/model. Existing schema and deterministic evidence processing remain in use. No live API requests were made. Backend tests: 90 passed, 2 skipped; ASI compatibility and account entitlement remain unverified.
+
+## Release verification checkpoint
+
+- Full backend suite with disposable PostgreSQL: 92 passed. Frontend production build and 4 tests passed. A local clean clone completed npm ci and frontend build; clean-clone backend installation was initiated but not confirmed in this checkpoint. Combined Docker image built, started, served `/` (200) and `/health` (ok). New Analysis was keyboard-activated with Enter.
+- Common tracked credential-pattern scan returned no matches. Browser untrusted-text fixtures for requirements, scenarios and criteria and comprehensive keyboard accessibility remain outstanding. No live AI calls, push or deployment.
