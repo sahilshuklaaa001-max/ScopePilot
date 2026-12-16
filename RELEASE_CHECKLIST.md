@@ -1,5 +1,7 @@
 # Round 3 release checklist
 
+Latest application commit: `00dde5c0525092a0be715d89645f1f723c2424c2` (timeout fix; deployed on Render 16 December 2026).
+
 ## Verified locally
 
 - Backend suite: 92 passed with disposable PostgreSQL integration enabled.
@@ -17,9 +19,9 @@
 
 ## Outstanding checks and limitations
 
-- Genuine AI generation and ASI structured-output compatibility require authorized developer access and live testing. Demo data is not live analysis.
+- One live ASI clarification succeeded after the timeout change; fallback and broader reliability still require verification. Demo data is not live analysis.
 - Browser XSS fixtures for requirements, scenarios and acceptance criteria remain incomplete; general keyboard and accessibility testing remains incomplete.
-- Clean-clone backend installation was started but not yet confirmed; the frontend clean-clone build passed. Linux clean-clone steps were not tested.
+- Windows clean-clone backend installation and migrations passed; Linux clean-clone steps were not tested.
 - Rate limiting is per-process and may group users behind a proxy; trusted shared edge protection remains needed. Browser-bound ownership has no recovery mechanism.
 
 ## Live acceptance checks
@@ -36,4 +38,11 @@
 ## ASI timeout follow-up
 
 - `ASI_TIMEOUT_SECONDS` defaults to 90 seconds (maximum 300); it is an SDK HTTP operation timeout, not a total request deadline. Other providers retain `AI_TIMEOUT_SECONDS`. SDK retries remain disabled; a bounded 5xx retry and optional fallback can extend elapsed time.
-- Backend suite: 91 passed, 2 PostgreSQL tests skipped (database not configured for this run). Frontend TypeScript/production build passed and 4 tests passed. Provider tests were mocked; no live ASI clarification verified this change. Production deployment and any timeout override require authorization.
+- Backend suite: 91 passed, 2 PostgreSQL tests skipped (database not configured for this run). Frontend TypeScript/production build passed and 4 tests passed. Provider tests were mocked; a subsequent live ASI clarification succeeded on the deployed build.
+
+## Production results reported 16 December 2026
+
+- [x] Commit `00dde5c` deployed; ASI analysis and valid clarification returned HTTP 200. Ambiguous answers remained unresolved.
+- [x] ScopeGate changed 22/100 → 32/100; ScopeTwin saved and compared two independent scenarios.
+- [x] ScopeLock recorded an approval and a revision request and blocked premature baseline approval. Version history displayed versions 1 and 2.
+- [ ] Verify full baseline approval, structural scenario changes and broader security coverage in production. Verify provider fallback separately.

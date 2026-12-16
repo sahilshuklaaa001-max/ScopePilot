@@ -156,3 +156,16 @@ Implement owner-authorized projects, transactional immutable version snapshots, 
 - Windows clean clone: backend virtual environment, dependencies and Alembic migrations completed; 5 API contract tests passed. Linux setup was not independently tested.
 - Harmless HTML-shaped strings were displayed literally without an img/onerror element in requirement, scenario and acceptance-criterion views; reviewer comment had been checked previously. These checks do not prove general XSS safety.
 - New Analysis keyboard activation was verified in the preceding checkpoint. A further keyboard/focus check timed out in the browser control; full focus visibility and accessible-label coverage remain outstanding. No application code was changed.
+
+
+## ASI timeout release update
+
+- Application commit `00dde5c0525092a0be715d89645f1f723c2424c2` adds `ASI_TIMEOUT_SECONDS` (default 90, maximum 300). The SDK operation timeout is not a total deadline; SDK retries remain disabled, with one bounded 5xx retry and optional fallback.
+- Latest tests: backend 91 passed, 2 PostgreSQL tests skipped; frontend build and 4 tests passed. Provider tests were mocked. Production previously returned ASI 200 responses followed by a clarification timeout; at that checkpoint the fix had not yet been deployed or live verified; see the later production update below.
+
+
+## Production verification — 16 December 2026
+
+- Team-reported verification: application commit `00dde5c` deployed on Render. ASI:One live analysis returned HTTP 200. ClarifyLoop did not falsely resolve ambiguous answers; valid clarification returned HTTP 200 after the 90-second timeout fix.
+- ScopeGate readiness increased from 22/100 to 32/100. ScopeTwin saved and compared two independent scenarios. ScopeLock recorded an approval and a revision request and blocked premature baseline approval. Saved versions 1 and 2 appeared in version history.
+- Full production baseline approval, structural scenario changes, complete security coverage and provider fallback were not established by these results. Automated provider tests remain mocked.

@@ -28,9 +28,15 @@ React, TypeScript, Vite, Tailwind, Lucide and React Flow provide the frontend. F
 
 Question priority is `2 × criticality + min(5, unique reachable affected components)`, with criticality 1–3. Traversal follows directed edges and avoids double counting.
 
+## Release reference and ASI timeout
+
+Latest application commit: `00dde5c0525092a0be715d89645f1f723c2424c2` on `round3/development`. ASI uses `ASI_TIMEOUT_SECONDS` (default 90 seconds, maximum 300); Gemini and OpenAI retain `AI_TIMEOUT_SECONDS`. This is an SDK HTTP operation timeout, not an overall deadline. SDK retries are disabled; a bounded 5xx retry and optional fallback can increase elapsed time.
+
+On 16 December 2026, application commit `00dde5c` was deployed on Render. Live ASI analysis returned HTTP 200, and a valid clarification returned HTTP 200 after the timeout fix. The exact cause of the earlier timeout remains unconfirmed. Automated provider tests were mocked.
+
 ## Recorded verification
 
-- Full backend suite: 92 passed with disposable PostgreSQL integration enabled. Provider tests are mocked.
+- Latest backend suite after the timeout change: 91 passed, 2 PostgreSQL tests skipped because a test database was not configured. Earlier, 92 passed with disposable PostgreSQL enabled. Provider tests were mocked.
 - Frontend TypeScript and production build passed; 4 frontend tests passed. Windows clean clone completed frontend installation/build and backend installation/migrations; 5 API contract tests passed in the clone.
 - Combined Docker image built and started, serving the frontend and health endpoint.
 - Demo browser checks covered evidence, scenario comparison/application, manual clarification, readiness, approvals, baseline, version comparison/reopening, restoration and Markdown export. A separate browser could review but was denied owner history; revision request and revocation were checked.
@@ -39,8 +45,19 @@ Question priority is `2 × criticality + min(5, unique reachable affected compon
 
 ## Limitations and roadmap
 
-Production Gemini generation is unavailable; ASI developer entitlement, live schema compatibility, fallback behavior and quota require authorized live verification. The demo does not perform live AI analysis. Evidence and conflict checks are not semantic guarantees. Browser-bound owner access has no recovery or cross-device account system; review links are transferable bearer secrets. Per-process limits are not a shared edge defense. Historical decisions require manual review of related requirements and the brief.
+Production Gemini generation was reported unavailable. The ASI timeout fix was verified with one live valid clarification; fallback behavior and broader provider reliability remain unverified. The demo does not perform live AI analysis. Evidence and conflict checks are not semantic guarantees. Browser-bound owner access has no recovery or cross-device account system; review links are transferable bearer secrets. Per-process limits are not a shared edge defense. Historical decisions require manual review of related requirements and the brief.
 
 Short term: verify an authorized live provider, finish keyboard/focus and cross-browser security testing, configure trusted edge limiting, and complete production acceptance checks. Long term: explore account recovery, richer collaboration, stronger audit workflows and expanded accessibility/security automation. These are proposals, not completed features.
 
 Implementation was developed with AI assistance and reviewed through the documented tests; results do not guarantee correctness. See README.md and ROUND3_PROGRESS.md for setup and detailed evidence.
+
+
+## Production verification — 16 December 2026
+
+The team reported the following results for deployed application commit `00dde5c`:
+
+- Live ASI:One analysis returned HTTP 200. ClarifyLoop kept ambiguous answers unresolved, and valid clarification returned HTTP 200 after the 90-second timeout fix.
+- ScopeGate readiness changed from 22/100 to 32/100. ScopeTwin saved and compared two independent scenarios.
+- ScopeLock recorded a client approval and a revision request, and blocked premature baseline approval. Version history displayed saved versions 1 and 2.
+
+These results do not establish full baseline approval, structural scenario changes, complete security coverage or production fallback reliability. Those remain outstanding production checks.
