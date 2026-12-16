@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     gemini_model: str = Field(default="gemini-3.5-flash-lite")
     asi_api_key: str = Field(default="")
     asi_model: str = Field(default="asi1")
+    asi_timeout_seconds: float = Field(default=90.0, gt=0, le=300)
     openai_api_key: str = Field(default="")
     openai_model: str = Field(default="gpt-4o-mini")
     ai_timeout_seconds: float = Field(default=30.0, gt=0)

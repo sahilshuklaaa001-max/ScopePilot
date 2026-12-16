@@ -32,3 +32,8 @@
 
 - Windows clean-clone backend install and migrations succeeded; 5 contract tests passed. Linux remains unverified.
 - Harmless HTML-shaped requirement, scenario and acceptance-criterion text rendered literally in tested views; reviewer comment was checked previously. Comprehensive XSS and keyboard/focus accessibility checks remain open; the follow-up browser control timed out.
+
+## ASI timeout follow-up
+
+- `ASI_TIMEOUT_SECONDS` defaults to 90 seconds (maximum 300); it is an SDK HTTP operation timeout, not a total request deadline. Other providers retain `AI_TIMEOUT_SECONDS`. SDK retries remain disabled; a bounded 5xx retry and optional fallback can extend elapsed time.
+- Backend suite: 91 passed, 2 PostgreSQL tests skipped (database not configured for this run). Frontend TypeScript/production build passed and 4 tests passed. Provider tests were mocked; no live ASI clarification verified this change. Production deployment and any timeout override require authorization.

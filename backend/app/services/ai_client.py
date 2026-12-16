@@ -228,7 +228,7 @@ class OpenAIAIClient:
             client = OpenAI(
                 api_key=api_key,
                 **({"base_url": "https://api.asi1.ai/v1"} if is_asi else {}),
-                timeout=self._settings.ai_timeout_seconds,
+                timeout=self._settings.asi_timeout_seconds if is_asi else self._settings.ai_timeout_seconds,
                 max_retries=0,
             )
             for attempt in range(2):

@@ -21,6 +21,7 @@ def test_asi_uses_separate_credentials_and_structured_schema(monkeypatch):
     assert create_ai_client(settings).analyze_request('Build demo') == draft
     assert seen['base_url'] == 'https://api.asi1.ai/v1' and seen['model'] == 'asi1-mini'
     assert seen['response_format'] is AIAnalysisDraft and seen['max_retries'] == 0
+    assert seen['timeout'] == 90.0
     assert isinstance(create_ai_client(Settings(_env_file=None, ai_provider='gemini', ai_fallback_provider='asi')), FallbackAIClient)
 
 @pytest.mark.parametrize(('status','code'), [(401,'AI_ACCESS_ERROR'), (429,'AI_RATE_LIMITED'), (503,'AI_PROVIDER_UNAVAILABLE')])
@@ -47,3 +48,19 @@ def test_asi_timeout(monkeypatch):
     monkeypatch.setattr(openai, 'OpenAI', fail)
     with pytest.raises(AIProviderError) as exc: ASIAIClient(Settings(_env_file=None, asi_api_key='test')).analyze_request('test')
     assert exc.value.code == 'AI_TIMEOUT'
+
+
+def test_asi_timeout_override_and_openai_timeout_are_independent(monkeypatch):
+    import openai
+    seen = []
+    def fake(**kwargs):
+        seen.append(kwargs)
+        raise TimeoutError('private')
+    monkeypatch.setattr(openai, 'OpenAI', fake)
+    from app.services.ai_client import OpenAIAIClient
+    settings = Settings(_env_file=None, asi_api_key='test', openai_api_key='test', asi_timeout_seconds=75, ai_timeout_seconds=12)
+    for client in (ASIAIClient(settings), OpenAIAIClient(settings)):
+        with pytest.raises(AIProviderError) as exc: client.analyze_request('test')
+        assert exc.value.code == 'AI_TIMEOUT'
+    assert [item['timeout'] for item in seen] == [75, 12]
+    assert all(item['max_retries'] == 0 for item in seen)

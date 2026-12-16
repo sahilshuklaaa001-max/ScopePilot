@@ -142,7 +142,8 @@ Open `http://127.0.0.1:5173` and select **Try Interactive Demo**. Backend health
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Backend-only Gemini secret and model; example model is a configuration example, not a current availability guarantee. |
 | `ASI_API_KEY`, `ASI_MODEL` | Backend-only ASI:One developer key and model (default `asi1`). |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Backend-only alternative provider settings. |
-| `AI_TIMEOUT_SECONDS` | Provider timeout; default 30 seconds. |
+| `AI_TIMEOUT_SECONDS` | Gemini/OpenAI SDK timeout; default 30 seconds. |
+| `ASI_TIMEOUT_SECONDS` | ASI SDK timeout in seconds; default 90, maximum 300. |
 | `MAX_REQUEST_BYTES` | Request body limit; default 2 MiB. |
 | `AI_REQUESTS_PER_MINUTE` | Per-process AI request limit per socket peer; default 12. |
 | `VITE_API_BASE_URL` | Frontend build-time backend origin for separate servers; omit for same-origin Docker deployment. |
@@ -202,3 +203,5 @@ Fallback is **disabled by default**. An operator who authorizes alternate-provid
 [Google structured output documentation](https://ai.google.dev/gemini-api/docs/structured-output) describes JSON schema support; [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-4o-mini) documents Structured Outputs for the existing OpenAI example. ASI:One documents an [OpenAI-compatible API and structured data](https://docs.asi1.ai/documentation/getting-started/overview) and a separate [developer API key setup](https://docs.asi1.ai/documentation/getting-started/quickstart). ScopePilot implements the ASI:One OpenAI-compatible structured-output adapter, but live compatibility and account entitlement remain unverified; a Pro subscription is not evidence of developer API entitlement.
 
 For ASI:One on Render, set `AI_PROVIDER=asi` for primary use, or set `AI_FALLBACK_PROVIDER=asi` for opt-in fallback, and configure `ASI_API_KEY` privately plus `ASI_MODEL=asi1` (or another entitled compatible model). Restart/redeploy only when authorized. Requests can incur charges and transfer client data. No ASI calls have been made; verify entitlement, quota and structured output with a controlled live test before relying on it.
+
+ASI uses the OpenAI SDK with automatic retries disabled. The timeout is an HTTP operation timeout, not a hard end-to-end request deadline; one application retry for a 5xx and an optional fallback can extend total elapsed time. Proxy or hosting deadlines may be shorter. Clarification sends the original request, prior analysis and clarification history as well as new answers. After configuring `ASI_TIMEOUT_SECONDS`, restart or redeploy only with authorization and verify a live clarification; no provider call was made for this change.
